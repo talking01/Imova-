@@ -151,6 +151,14 @@ Ensuite, le propriétaire ajoute ou retire des membres lui-même dans **Administ
 6. **Notifications à toute une catégorie** (tout le monde, agences, particuliers) : une seule écriture ; chaque compte en garde une copie à sa prochaine ouverture de l'application.
 7. **Restrictions terminées** : levées automatiquement quand un administrateur ouvre **Administration → Tableau de bord** (et l'affichage ne tient plus compte d'une restriction dont la date est passée).
 
+### A11 sexies. Mode hors ligne (PWA), annonces conclues : ce qu'il faut configurer
+1. **Règles Firestore** : publier le nouveau `firestore.rules` (A7) : il autorise l'auteur à marquer son annonce comme vendue, louée ou acquise.
+2. **Déposer `sw.js` avec TOUS les autres fichiers, à chaque mise à jour.** C'est lui qui gère le hors ligne ; son numéro de version change à chaque livraison. Si l'ancien `sw.js` reste, le hors ligne et la nouvelle messagerie rapide ne s'activent pas.
+3. **Netlify** : rien à configurer (HTTPS déjà actif). Le service worker, le manifeste (`manifest.json`) et `offline.html` sont à la racine.
+4. **Premier chargement** : ouvrez le site une fois **en ligne** (le téléphone garde alors les pages, les scripts, puis les images et vocaux que vous consultez). Pour mettre à jour l'icône ou les raccourcis de la PWA, il peut falloir la désinstaller puis la réinstaller.
+5. **Rien à créer** dans Firestore pour le hors ligne : la base garde déjà une copie locale des documents lus.
+6. **Pages jamais disponibles hors ligne (protection)** : inscription, bienvenue, confidentialité, réinitialisation, connexion, badge, examen du compte, préférences et toute l'administration.
+
 ### A12. Bonnes pratiques
 - Ne passe **jamais** Firestore en mode test, ne publie jamais de clé secrète.
 - Garde la validation en deux étapes sur le compte Google propriétaire.

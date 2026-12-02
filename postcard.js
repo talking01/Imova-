@@ -1,4 +1,5 @@
 // Imova — postcard.js : la carte d'une annonce (comme sur ton croquis de l'accueil)
+import { openDealModal, dealRibbonHtml, dealTagsHtml, dealLabel } from './deals.js';
 import { icon } from './icons.js';
 import { openSheet, openModal } from './modal.js';
 import { openViewer, optimized } from './viewer.js';
@@ -34,7 +35,7 @@ export function createPostCard(property, author = {}, opts = {}) {
   const liked0 = st.liked.has(property.id);
   const faved0 = st.faved.has(property.id);
   const el = document.createElement('article');
-  el.className = 'post card';
+  el.className = 'post card' + (property.dealState ? ' deal' : '');
   const name = author.name || 'Utilisateur';
   const media = (Array.isArray(property.media) ? property.media : []).filter((m) => m && m.url);
   const desc = String(property.description || '');
@@ -45,7 +46,7 @@ export function createPostCard(property, author = {}, opts = {}) {
     ${avatar(author.photoUrl, name)}
     <span class="post-author-text">
       <strong>${esc(name)}${author.verified ? `<span class="verified" title="Profil vérifié">${icon('badge', 16)}</span>` : ''}</strong>
-      <small>${esc(timeAgo(property.createdAt))}${property.pinned ? ` · <span class="pinned-tag">${icon('pushpin', 13)} Épinglée</span>` : ''}${property.status === 'hidden' ? ` · <span class="hidden-tag">Masquée par la modération</span>` : ''}</small>
+      <small>${esc(timeAgo(property.createdAt))}${property.pinned ? ` · <span class="pinned-tag">${icon('pushpin', 13)} Épinglée</span>` : ''}${property.status === 'hidden' ? ` · <span class="hidden-tag">Masquée par la modération</span>` : ''}${dealTagsHtml(property)}</small>
     </span>`;
 
   // Le cadre prend la forme de la première photo (limitée entre 4:5 portrait et 1,91:1 paysage) ; la photo reste ENTIÈRE
@@ -53,7 +54,7 @@ export function createPostCard(property, author = {}, opts = {}) {
   const first = media[0];
   const ratio0 = first && first.w && first.h ? clampRatio(first.w / first.h) : 4 / 3;
   const mediaHtml = media.length ? `
-    <div class="media-wrap">
+    <div class="media-wrap">${dealRibbonHtml(property)}
       <div class="media-strip" style="aspect-ratio:${ratio0.toFixed(3)}">
         ${media.map((m, i) => m.type === 'video'
           ? `<div class="media-item"><video src="${esc(m.url)}" controls playsinline preload="metadata"></video></div>`
@@ -178,6 +179,7 @@ export function createPostCard(property, author = {}, opts = {}) {
     const own = !!me && me.uid === property.authorId;
     const items = [];
     if (own) {
+      items.push({ icon: 'checkCircle', label: property.dealState ? `Marquée « ${dealLabel(property.dealState)} » : modifier ou retirer` : 'Marquer comme vendu, loué ou acquis', onClick: () => openDealModal(property, () => { location.reload(); }) });
       items.push({ icon: 'pencil', label: "Modifier l'annonce", onClick: () => { location.href = `publish.html?edit=${encodeURIComponent(property.id)}`; } });
       items.push({ icon: 'pushpin', label: property.pinned ? 'Désépingler' : 'Épingler sur mon profil', onClick: togglePin });
       items.push({ icon: 'trash', label: "Supprimer l'annonce", danger: true, onClick: confirmDelete });

@@ -1,7 +1,7 @@
 // Imova — properties.js : lecture des annonces (Firestore) et de leurs auteurs.
 import { firestore } from './firebase.js';
 import { isBadgeActive, untilMs } from './badge-rules.js';
-import { ready as visReady, hiddenAuthors, isStaffViewer } from './visibility.js';
+import { ready as visReady, hiddenAuthors, isStaffViewer, viewerId } from './visibility.js';
 import { isHiddenAccount } from './account-status.js';
 
 // Une annonce stocke « images » (15 max) et « video » (1 max). Pour l'affichage on les rassemble dans media[].
@@ -37,7 +37,7 @@ async function runQuery(m, q) {
 
 // Les annonces masquées par la modération sont retirées, sauf si on les demande explicitement (auteur, équipe)
 // Retire les annonces masquées par la modération et celles des personnes bloquées (dans les deux sens)
-const mapDocs = (snap, includeHidden = false) => snap.docs.map((d) => normalizeProperty({ id: d.id, ...d.data() })).filter((p) => (includeHidden || p.status !== 'hidden') && !hiddenAuthors().has(p.authorId));
+const mapDocs = (snap, includeHidden = false) => snap.docs.map((d) => normalizeProperty({ id: d.id, ...d.data() })).filter((p) => (includeHidden || (p.status !== 'hidden' && !p.dealHidden)) && !hiddenAuthors().has(p.authorId));
 
 // Lit les annonces, les plus récentes d'abord, par lots (fil continu)
 export async function fetchProperties({ after = null, size = 8 } = {}) {
@@ -67,6 +67,7 @@ export async function getProperty(id, { includeHidden = false } = {}) {
   if (!snap.exists()) return null;
   const p = normalizeProperty({ id: snap.id, ...snap.data() });
   if (hiddenAuthors().has(p.authorId) && !includeHidden) return null;
+  if (p.dealHidden && !includeHidden && viewerId() !== p.authorId) return null; // annonce archivée par son auteur
   return !includeHidden && p.status === 'hidden' ? null : p;
 }
 
@@ -223,7 +224,7 @@ export async function fetchByIds(ids) {
   const out = await Promise.all(ids.map(async (id) => {
     try {
       const s = await m.getDoc(m.doc(db, 'properties', id));
-      return s.exists() && s.data().status !== 'hidden' && !hiddenAuthors().has(s.data().authorId) ? normalizeProperty({ id: s.id, ...s.data() }) : null;
+      return s.exists() && s.data().status !== 'hidden' && !hiddenAuthors().has(s.data().authorId) && (!s.data().dealHidden || viewerId() === s.data().authorId) ? normalizeProperty({ id: s.id, ...s.data() }) : null;
     } catch (e) { return null; }
   }));
   return out.filter(Boolean);

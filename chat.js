@@ -21,6 +21,7 @@ import { SUPPORT_UID } from './app-config.js';
 import { getPrefs } from './settings.js';
 import { isFollowing } from './follows.js';
 import { initBadges } from './badges.js';
+import { kvGet, kvSet, cachedUid, outboxPut, outboxAll, outboxDel } from './local-store.js';
 import { ready as visReady, isStaffViewer, isBlockedEither } from './visibility.js';
 import { isHiddenAccount } from './account-status.js';
 import { emptyState } from './components.js';
@@ -28,6 +29,19 @@ import { emptyState } from './components.js';
 const PREDEFINED = 'Salut ! Je suis intéressé par cet article, pouvons-nous en discuter ?';
 const $ = (id) => document.getElementById(id);
 const head = $('chatHead'), scroll = $('scroll'), msgsEl = $('msgs'), uploadsEl = $('uploads'), composer = $('composer'), jump = $('jump');
+
+
+// Hauteur réellement visible (clavier, barres système de la PWA) : la barre de saisie reste toujours affichée en bas
+function fitChat() {
+  const vv = window.visualViewport;
+  const h = Math.floor(Math.min(vv ? vv.height : 1e9, window.innerHeight || 1e9, document.documentElement.clientHeight || 1e9));
+  if (h > 100 && h < 1e9) document.documentElement.style.setProperty('--chat-h', h + 'px');
+  window.scrollTo(0, 0);
+}
+fitChat();
+window.addEventListener('resize', fitChat);
+window.addEventListener('orientationchange', () => setTimeout(fitChat, 300));
+if (window.visualViewport) { window.visualViewport.addEventListener('resize', fitChat); window.visualViewport.addEventListener('scroll', fitChat); }
 
 const S = {
   me: '', other: '', cid: '', other_user: null, conv: null, live: new Map(), older: new Map(), liveLast: null, olderLast: null,
@@ -199,6 +213,7 @@ function onMessages(items, meta) {
   else if (stick || (lastMine && lastMine.senderId === S.me && lastMine._pending)) scrollToBottom(true);
   else if (fresh.length) { S.newCount += fresh.length; paintJump(); }
   if (fresh.length) maybeMarkRead();
+  saveChatCache();
 }
 
 async function loadMoreOlder() {
@@ -499,11 +514,18 @@ function pickDocument() {
   });
 }
 
+// Hors ligne : le média est gardé sur l'appareil et envoyé automatiquement au retour de la connexion
+async function queueOffline(kind, blob, name, size, duration) {
+  await outboxPut({ id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, cid: S.cid, kind, blob, name, size, duration });
+  toast('Hors ligne : ce message sera envoyé dès que la connexion reviendra.');
+}
+
 async function attachDocument() {
   const f = await pickDocument();
   if (!f) return;
   const err = checkDocFile(f);
   if (err) { toast(err); return; }
+  if (!navigator.onLine) { await queueOffline('doc', f, f.name, f.size, 0); return; }
   const up = uploading(`Envoi de ${f.name}…`);
   try {
     const res = await uploadDocument(f, { onProgress: up.set });
@@ -525,6 +547,7 @@ async function sendPhotos(files) {
   for (const f of files) {
     const err = checkImageFile(f);
     if (err) { toast(err); continue; }
+    if (!navigator.onLine) { await queueOffline('image', f, f.name, f.size, 0); continue; }
     const up = uploading('Envoi de la photo…');
     try {
       const res = await uploadImage(f, { maxSide: 1600, onProgress: up.set });
@@ -561,6 +584,7 @@ async function finishRec(sendIt) {
   if (!sendIt) { r.cancel(); return; }
   const { blob, duration } = await r.stop();
   if (duration < 1) { toast('Message vocal trop court.'); return; }
+  if (!navigator.onLine) { await queueOffline('audio', blob, 'vocal', blob.size, duration); return; }
   const up = uploading('Envoi du message vocal…');
   try {
     const res = await uploadAudio(blob, { onProgress: up.set });
@@ -608,8 +632,72 @@ function bindUi() {
   setInterval(renderStatus, 3000);
 }
 
+// Construit l'écran une seule fois (appelé tout de suite depuis l'appareil, puis de nouveau quand le réseau répond)
+function showUi() {
+  if (S.uiReady) { renderHead(); return; }
+  S.uiReady = true;
+  renderHead();
+  renderComposer();
+  renderCtx();
+  bindUi();
+}
+
+// Garde sur l'appareil les derniers messages et les infos de l'interlocuteur : la conversation s'ouvre ensuite instantanément, même hors ligne
+let saveTimer = null;
+function saveChatCache() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      const msgs = allMessages().filter((m) => !m._pending).slice(-80).map((m) => ({ id: m.id, senderId: m.senderId, type: m.type, text: m.text || '', mediaUrl: m.mediaUrl || '', fileName: m.fileName || '', fileSize: m.fileSize || 0, duration: m.duration || 0, ref: m.ref || null, createdAt: ts(m), editedAt: m.editedAt ? ts({ createdAt: m.editedAt }) : 0, deletedForAll: !!m.deletedForAll, deletedFor: m.deletedFor || [] }));
+      const o = S.other_user || {};
+      kvSet(`chat:${S.me}:${S.cid}`, { other: { name: o.name || '', photoUrl: o.photoUrl || '', verified: !!o.verified, type: o.type || '', hidden: !!o.hidden, showStatus: o.showStatus !== false }, messages: msgs, savedAt: Date.now() });
+      prefetchMedia(msgs);
+    } catch (e) { /* facultatif */ }
+  }, 500);
+}
+
+// Télécharge à l'avance les photos et les vocaux récents (le service worker les garde) : lisibles hors ligne
+function prefetchMedia(msgs) {
+  if (!navigator.onLine) return;
+  msgs.filter((m) => m.mediaUrl && (m.type === 'image' || m.type === 'audio')).slice(-12).forEach((m) => { fetch(m.mediaUrl, { mode: 'cors', credentials: 'omit' }).catch(() => {}); });
+}
+
+// Envoi différé : photos, vocaux et documents écrits hors ligne partent dès que la connexion revient
+async function flushOutbox() {
+  if (!navigator.onLine) return;
+  let list = [];
+  try { list = (await outboxAll()).filter((x) => x.cid === S.cid); } catch (e) { return; }
+  for (const it of list) {
+    try {
+      let res;
+      if (it.kind === 'image') res = await uploadImage(it.blob, { maxSide: 1600 });
+      else if (it.kind === 'audio') res = await uploadAudio(it.blob);
+      else res = await uploadDocument(it.blob);
+      await send({ type: it.kind === 'doc' ? 'file' : it.kind, mediaUrl: res.url, fileName: it.name, fileSize: it.size, duration: it.duration });
+      await outboxDel(it.id);
+      toast('Message en attente envoyé');
+    } catch (e) { return; }
+  }
+}
+window.addEventListener('online', () => { if (S.cid) flushOutbox(); });
+
 async function init() {
   if (!isConfigured) { fatal('Firebase non configuré', 'Remplissez firebase-config.js pour utiliser la messagerie.'); return; }
+  // Ouverture instantanée : la conversation est lue sur l'appareil (messages déjà reçus) avant même que le réseau réponde
+  try {
+    const uid0 = cachedUid();
+    const id0 = param('id');
+    const o0 = id0 ? id0.split('_').find((u) => u && u !== uid0) : param('with');
+    if (uid0 && o0 && o0 !== uid0) {
+      const c = await kvGet(`chat:${uid0}:${convId(uid0, o0)}`);
+      if (c && c.other) {
+        S.me = uid0; S.other = o0; S.cid = convId(uid0, o0); S.other_user = c.other; S.fromCache = true;
+        S.live = new Map((c.messages || []).map((m) => [m.id, m]));
+        showUi();
+        renderMessages();
+      }
+    }
+  } catch (e) { /* ouverture normale */ }
   const me = await whenReady();
   if (!me) { location.replace(loginUrl()); return; }
   S.me = me.uid;
@@ -640,11 +728,9 @@ async function init() {
       if (p && p.authorId === other) S.pending = { propertyId: p.id, title: p.title || '', image: (p.media.find((x) => x.type === 'image') || {}).url || '' };
     } catch (e) { /* le contexte d'annonce est facultatif */ }
   }
-  renderHead();
-  renderComposer();
-  renderCtx();
-  bindUi();
+  showUi();
   startPresence(S.me);
+  flushOutbox();
   initBadges({ currentCid: S.cid });
   watchUser(other, (u) => { if (u && !S.unavailable) { S.other_user = { ...S.other_user, ...u }; renderStatus(); } }).catch(() => {});
   await watchConversation(S.cid, onConv, (e) => { console.error(e); toast(explainError(e)); });

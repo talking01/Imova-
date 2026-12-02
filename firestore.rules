@@ -1,5 +1,5 @@
 rules_version = '2';
-// RÈGLES — Phase 3, étape 10 (restrictions, suspensions et suppressions de comptes avec examen, notifications personnalisées, blocage réciproque ; étape 9 : badge payant à durée, dossier de vérification avec documents ; étape 8 : annonces, J'aime, favoris, profils, abonnements, avis, messagerie, badge de vérification,
+// RÈGLES — Phase 3, étape 11 (annonces vendues, louées ou acquises ; étape 10 : restrictions, suspensions et suppressions de comptes avec examen, notifications personnalisées, blocage réciproque ; étape 9 : badge payant à durée, dossier de vérification avec documents ; étape 8 : annonces, J'aime, favoris, profils, abonnements, avis, messagerie, badge de vérification,
 // statistiques, administration avec rôles, notifications, confidentialité, INFORMATIONS PERSONNELLES privées,
 // INTÉRÊTS et RECOMMANDATIONS de chaque compte).
 service cloud.firestore {
@@ -188,6 +188,15 @@ service cloud.firestore {
             && exists(likePath(id, request.auth.uid))
             && !existsAfter(likePath(id, request.auth.uid)))
         );
+
+      // L'auteur marque son annonce comme vendue, louée ou acquise (et la garde visible ou la retire des listes), ou retire la mention
+      allow update: if signedIn()
+        && resource.data.authorId == request.auth.uid
+        && notSuspended()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dealState', 'dealAt', 'dealHidden'])
+        && (!('dealState' in request.resource.data) || request.resource.data.dealState in ['sold', 'rented', 'taken'])
+        && (!('dealHidden' in request.resource.data) || request.resource.data.dealHidden is bool)
+        && (!('dealAt' in request.resource.data) || request.resource.data.dealAt == request.time || ('dealAt' in resource.data && request.resource.data.dealAt == resource.data.dealAt));
 
       // Modération : l'équipe peut masquer / réactiver une annonce (champs status et moderationNote seulement)
       allow update: if isStaff()

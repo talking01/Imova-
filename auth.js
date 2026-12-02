@@ -145,6 +145,8 @@ export async function logout() {
   removeAccount(slot);
   const rest = listAccounts();
   if (rest.length) setActive(rest[0].slot); else clearActive();
+  // messages, médias et fichiers gardés sur l'appareil : effacés à la déconnexion
+  import('./offline.js').then((o) => o.wipeLocalData()).catch(() => {});
   return rest.length > 0;
 }
 
@@ -182,3 +184,6 @@ export function authMessage(err) {
     default: return 'Une erreur est survenue. Réessayez dans un instant.';
   }
 }
+
+// Indicateur hors ligne et service worker sur toutes les pages
+import('./offline.js').catch(() => {});

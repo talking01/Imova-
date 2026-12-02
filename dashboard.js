@@ -3,7 +3,8 @@ import { whenReady } from './auth.js';
 import { loginUrl } from './guards.js';
 import { getUserDoc } from './users.js';
 import { fetchByAuthor } from './properties.js';
-import { timeline, countEvents, periodGroups } from './stats.js';
+import { timeline, countEvents, periodGroups, utcDay } from './stats.js';
+import { DEAL, dealLabel } from './deals.js';
 import { lineChart, barChart } from './charts.js';
 import { pageHeader, bindBack, emptyState, skeletonCard, stars, average, formatAverage } from './components.js';
 import { isConfigured } from './firebase.js';
@@ -46,6 +47,18 @@ async function loadPeriod() {
     const sum = (a) => a.reduce((x, y) => x + y, 0);
     const groups = periodGroups(from, to, n);
     const labels = groups.map((g) => { const t = new Date(Date.UTC(+g[0].slice(0, 4), +g[0].slice(4, 6) - 1, +g[0].slice(6, 8))); return labelOf(t, g.length * 86400000); });
+    // ───── Annonces conclues (vendues, louées, acquises) : période, répartition, taux, délai
+    const ms = (t) => (t && t.toDate ? t.toDate().getTime() : t ? new Date(t).getTime() : 0);
+    const dealsAll = myPosts.filter((p) => p.dealState && DEAL[p.dealState]);
+    const inRange = (a, b) => dealsAll.filter((p) => { const t = ms(p.dealAt); return t >= a.getTime() && t < b.getTime(); });
+    const dealsNow = inRange(from, new Date(to.getTime() + 1));
+    const dealsPrev = inRange(prevFrom, from);
+    const byState = (st) => dealsNow.filter((p) => p.dealState === st).length;
+    const dealRate = myPosts.length ? Math.round((dealsAll.length / myPosts.length) * 100) : 0;
+    const delays = dealsAll.map((p) => (ms(p.dealAt) - ms(p.createdAt)) / 86400000).filter((x) => x >= 0);
+    const avgDelay = delays.length ? Math.round(delays.reduce((a, b) => a + b, 0) / delays.length) : null;
+    const dealSeries = groups.map((g) => dealsAll.filter((p) => g.includes(utcDay(new Date(ms(p.dealAt))))).length);
+    const recentDeals = [...dealsAll].sort((a, b) => ms(b.dealAt) - ms(a.dealAt)).slice(0, 5);
     const totalLikes = myPosts.reduce((s, p) => s + (Number(p.likesCount) || 0), 0);
     const totalViews = myPosts.reduce((s, p) => s + (Number(p.viewsCount) || 0), 0);
     const avg = average(user);
@@ -65,11 +78,16 @@ async function loadPeriod() {
         ${kpi('building', 'Annonces publiées', compact(myPosts.length), `${compact(totalViews)} vues au total`)}
         ${kpi('thumb', "J'aime reçus", compact(totalLikes), 'sur toutes vos annonces')}
         ${kpi('users', 'Abonnés', compact(user.followersCount || 0), 'à votre profil')}
+        ${kpi('checkCircle', 'Annonces conclues', compact(dealsNow.length), `${deltaHtml(dealsNow.length, dealsPrev.length)} <span>${byState('sold')} vendues · ${byState('rented')} louées · ${byState('taken')} acquises</span>`)}
+        ${kpi('trending', 'Taux de conclusion', `${dealRate} %`, `${dealsAll.length} sur ${myPosts.length} annonces · total`)}
+        ${kpi('clock', 'Délai moyen', avgDelay === null ? '—' : `${avgDelay} j`, 'entre la publication et la conclusion')}
         ${kpi('star', 'Note moyenne', user.ratingCount ? formatAverage(avg) : '—', user.ratingCount ? `${stars(avg, 14)} ${compact(user.ratingCount)} avis` : "Pas encore d'avis")}
       </div>
       <section class="card chart-card"><h3>Vues des annonces</h3><p class="chart-sub">${sum(views)} sur ${PERIODS[days].label}</p>${lineChart({ labels, values: views, name: 'Vues des annonces' })}</section>
       <section class="card chart-card"><h3>Visites du profil</h3><p class="chart-sub">${sum(visits)} sur ${PERIODS[days].label}</p>${lineChart({ labels, values: visits, name: 'Visites du profil' })}</section>
+      <section class="card chart-card"><h3>Annonces conclues</h3><p class="chart-sub">${dealsNow.length} sur ${PERIODS[days].label} — vendues, louées ou acquises</p>${barChart({ labels, values: dealSeries, name: 'Annonces conclues', alt: true })}</section>
       <section class="card chart-card"><h3>Nouvelles conversations</h3><p class="chart-sub">${sum(convs)} sur ${PERIODS[days].label}</p>${barChart({ labels, values: convs, name: 'Nouvelles conversations', alt: true })}</section>
+      ${recentDeals.length ? `<h3 class="section-title">Dernières annonces conclues</h3><section class="card rank">${recentDeals.map((p) => `<a class="rank-row" href="property.html?id=${encodeURIComponent(p.id)}"><span class="deal-tag ${esc(p.dealState)}">${esc(dealLabel(p.dealState))}</span><span class="rank-text"><strong>${esc(p.title)}</strong><small>${esc(new Date(ms(p.dealAt)).toLocaleDateString('fr-FR'))} · en ${Math.max(0, Math.round((ms(p.dealAt) - ms(p.createdAt)) / 86400000))} jour(s)${p.dealHidden ? ' · archivée' : ''}</small></span></a>`).join('')}</section>` : ''}
       <h3 class="section-title">Vos annonces les plus vues</h3>
       ${top.length ? `<section class="card rank">${top.map((p, i) => `
         <a class="rank-row" href="property.html?id=${encodeURIComponent(p.id)}"><span class="rank-n">${i + 1}</span>
@@ -96,7 +114,9 @@ async function run() {
   if (!me) { location.replace(loginUrl()); return; }
   try {
     user = await getUserDoc(me.uid);
-    myPosts = (await fetchByAuthor(me.uid, { size: 100, includeHidden: true })).items;
+    myPosts = [];
+    let page = { cursor: null, done: false };
+    for (let i = 0; i < 3 && !page.done; i++) { page = await fetchByAuthor(me.uid, { size: 100, after: page.cursor, includeHidden: true }); myPosts.push(...page.items); } // jusqu'à 300 annonces
   } catch (e) { console.error(e); main.innerHTML = emptyState({ iconName: 'chart', title: 'Chargement impossible', text: explainError(e) }); hydrateIcons(); return; }
   main.innerHTML = `
     <div class="seg-periods glass" role="tablist" aria-label="Période">${Object.keys(PERIODS).map((d) => `<button type="button" role="tab" data-d="${d}" aria-selected="${Number(d) === days}">${PERIODS[d].label}</button>`).join('')}</div>

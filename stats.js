@@ -83,3 +83,18 @@ export const countEvents = (ownerId, type, from, to) => countDays(ownerId, type,
 export async function timeline(ownerId, type, from, to, nb) {
   return Promise.all(periodGroups(from, to, nb).map((g) => countDays(ownerId, type, g).catch(() => 0)));
 }
+
+// Liste des jours (UTC, AAAAMMJJ) de [from, to[ — utilisée par les pages d'administration
+export function dayList(from, to) {
+  const out = [];
+  const d = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate()));
+  const end = Date.UTC(to.getUTCFullYear(), to.getUTCMonth(), to.getUTCDate());
+  for (; d.getTime() <= end; d.setUTCDate(d.getUTCDate() + 1)) out.push(utcDay(d));
+  return out;
+}
+
+// Découpe [from, to[ en au plus `n` tranches égales (les pages d'administration comptent par date de création)
+export function buckets(from, to, n) {
+  const step = (to.getTime() - from.getTime()) / n;
+  return Array.from({ length: n }, (_, i) => [new Date(from.getTime() + i * step), new Date(from.getTime() + (i + 1) * step)]);
+}

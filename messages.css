@@ -123,3 +123,9 @@ body.chat-page { height: 100dvh; overflow: hidden; }
 .file-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .92rem; }
 .file-text small { opacity: .75; font-size: .75rem; }
 .file-dl { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: #2d2208; display: flex; align-items: center; justify-content: center; }
+
+
+/* ───────── Conversation : plein écran fixe, barre de saisie toujours visible (navigateur et PWA) ───────── */
+body.chat-page { position: fixed; inset: 0; overflow: hidden; height: auto; }
+.chat { position: fixed; top: 0; left: 50%; transform: translateX(-50%); width: min(100%, var(--page-max)); height: var(--chat-h, 100dvh); margin: 0; }
+.composer { padding-bottom: calc(10px + max(env(safe-area-inset-bottom), 0px)); }

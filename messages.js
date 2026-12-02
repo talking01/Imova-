@@ -1,4 +1,5 @@
 // Imova — messages.js : page messages.html (liste des conversations, en temps réel)
+import { kvGet, kvSet } from './local-store.js';
 import { whenReady } from './auth.js';
 import { loginUrl } from './guards.js';
 import { watchConversations, otherOf, millis, setPinned, setMuted, hideConversation, hideAll, markAllRead, blockUser, unblockUser, getBlockedIds } from './messaging.js';
@@ -217,6 +218,11 @@ async function boot() {
   if (!me) { location.replace(loginUrl()); return; }
   startPresence(me.uid);
   try { blocked = await getBlockedIds(me.uid); } catch (e) { /* ignoré */ }
+  // Affichage instantané : la dernière liste connue est lue sur l'appareil pendant que le réseau répond
+  try {
+    const c = await kvGet(`convs:${me.uid}`);
+    if (c && c.convs && !loaded) { convs = c.convs; (c.authors || []).forEach(([k, v]) => authors.set(k, v)); loaded = true; render(); }
+  } catch (e) { /* ignoré */ }
   try {
     await watchConversations(me.uid, async (list, meta) => {
       convs = list;
@@ -228,6 +234,8 @@ async function boot() {
       }
       loaded = true;
       render();
+      // on garde la liste sur l'appareil pour l'ouvrir instantanément et hors ligne
+      try { kvSet(`convs:${me.uid}`, { convs: list.map((c) => ({ ...c, lastMessage: c.lastMessage ? { ...c.lastMessage, at: millis(c.lastMessage.at) } : null, updatedAt: millis(c.updatedAt), createdAt: millis(c.createdAt), lastSent: {}, typing: {} })), authors: [...authors.entries()].map(([k, v]) => [k, { name: v.name, photoUrl: v.photoUrl, verified: v.verified, type: v.type, hidden: v.hidden }]) }); } catch (e) { /* facultatif */ }
     }, (e) => { console.error(e); loaded = true; listEl.innerHTML = emptyState({ iconName: 'message', title: 'Chargement impossible', text: explainError(e) }); hydrateIcons(listEl); });
   } catch (e) {
     console.error(e);

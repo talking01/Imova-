@@ -181,3 +181,35 @@ img, video, canvas, svg { max-width: 100%; }
 .qr-canvas { width: 100%; max-width: 330px; height: auto; margin: 0 auto; display: block; border-radius: 22px; box-shadow: 0 6px 24px rgba(0, 0, 0, .25); }
 .qr-loading { min-height: 200px; display: flex; align-items: center; justify-content: center; }
 .qr-actions { display: grid; gap: 8px; }
+
+
+/* ───────── Barres fixes : elles ne défilent plus avec le fil ───────── */
+/* Les conteneurs #navbar / #pageHeader / #adminHead ne forment plus de boîte : la barre « collante » à l'intérieur reste
+   accrochée en haut de l'écran pendant tout le défilement (avant, elle ne pouvait pas sortir de la hauteur de son conteneur). */
+#navbar, #pageHeader, #adminHead { display: contents; }
+:root { --hdr-offset: 66px; }
+.navbar, .page-header, .adm-head { position: sticky; top: 0; z-index: 60; }
+.page-header { top: 6px; }
+.sticky-search { position: sticky; top: var(--hdr-offset); z-index: 50; background: var(--bg); padding-top: 6px; padding-bottom: 8px; }
+.sticky-search + .feed-tabs, .sticky-search + .tabs, .sticky-search + .seg-tabs { position: sticky; top: calc(var(--hdr-offset) + 58px); z-index: 45; background: var(--bg); padding-bottom: 8px; }
+@media (min-width: 720px) { :root { --hdr-offset: 70px; } }
+
+/* ───────── J'aime et favoris : la couleur change pour qu'on voie tout de suite ce qu'on a déjà fait ───────── */
+.act { transition: background .15s, color .15s, transform .12s; }
+.act:active { transform: scale(.94); }
+.act[aria-pressed="true"][data-act="like"] { background: #e0245e; color: #fff; }
+.act[aria-pressed="true"][data-act="fav"] { background: var(--accent); color: #2d2208; }
+.act[aria-pressed="true"] svg { fill: currentColor; }
+.act[aria-pressed="true"][data-act="like"] svg { animation: pop .25s ease; }
+@keyframes pop { 50% { transform: scale(1.25); } }
+
+/* ───────── Annonce déjà vendue, louée ou acquise ───────── */
+.media-wrap { position: relative; }
+.deal-ribbon { position: absolute; top: 12px; left: -6px; z-index: 5; padding: 6px 16px 6px 14px; font-weight: 800; font-size: .8rem; letter-spacing: .04em; text-transform: uppercase; color: #fff; background: #d64545; border-radius: 0 999px 999px 0; box-shadow: 0 3px 10px rgba(0, 0, 0, .35); display: inline-flex; align-items: center; gap: 6px; }
+.deal-ribbon.rented { background: #1877F2; }
+.deal-ribbon.taken { background: #6a4bd6; }
+.post.deal .media-strip img { filter: saturate(.55) brightness(.9); }
+.deal-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; font-size: .72rem; font-weight: 800; background: rgba(214, 69, 69, .14); color: #d64545; }
+.deal-tag.rented { background: rgba(24, 119, 242, .14); color: #1877F2; }
+.deal-tag.taken { background: rgba(106, 75, 214, .14); color: #6a4bd6; }
+.deal-tag.archived { background: var(--surface-2); color: var(--text-muted); }
