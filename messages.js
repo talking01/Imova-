@@ -24,7 +24,7 @@ document.getElementById('pageHeader').innerHTML = pageHeader('Messages', `<butto
 bindBack();
 
 main.innerHTML = `
-  <div class="net-note" id="netNote" hidden>${icon('info', 18)}<span>Hors connexion : la liste peut ne pas être à jour.</span></div>
+  <div class="net-note" id="netNote" hidden>${icon('info', 18)}<span>Hors connexion : vous voyez les conversations enregistrées sur l'appareil.</span></div>
   <label class="sticky-search glass">${icon('search', 20)}<input id="q" type="search" placeholder="Rechercher une conversation" autocomplete="off" aria-label="Rechercher une conversation"></label>
   <div id="list" class="conv-list" aria-live="polite"></div>`;
 const listEl = document.getElementById('list');
@@ -89,7 +89,7 @@ function rowHtml(c) {
 
 function render() {
   if (!loaded) { listEl.innerHTML = skeleton(); return; }
-  document.getElementById('netNote').hidden = !(fromCache || !navigator.onLine);
+  document.getElementById('netNote').hidden = navigator.onLine; // seulement quand on est réellement hors ligne
   let list = visibleConvs();
   const q = normalizeText(query.trim());
   if (q) {
@@ -245,3 +245,7 @@ async function boot() {
   }
 }
 boot();
+
+// le bandeau apparaît et disparaît tout seul selon la connexion
+window.addEventListener('online', () => { const n = document.getElementById('netNote'); if (n) n.hidden = true; });
+window.addEventListener('offline', () => { const n = document.getElementById('netNote'); if (n) n.hidden = false; });

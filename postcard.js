@@ -179,7 +179,7 @@ export function createPostCard(property, author = {}, opts = {}) {
     const own = !!me && me.uid === property.authorId;
     const items = [];
     if (own) {
-      items.push({ icon: 'checkCircle', label: property.dealState ? `Marquée « ${dealLabel(property.dealState)} » : modifier ou retirer` : 'Marquer comme vendu, loué ou acquis', onClick: () => openDealModal(property, () => { location.reload(); }) });
+      items.push({ icon: 'checkCircle', label: property.dealState ? `Marquée « ${dealLabel(property.dealState)} » : modifier ou retirer` : 'Marquer comme vendu, loué ou acquis', onClick: () => openDealModal(property, (r) => { try { const next = { ...property }; if (r.cleared) { delete next.dealState; delete next.dealHidden; delete next.dealAt; } else { next.dealState = r.state; next.dealHidden = r.hidden; next.dealAt = new Date(); } el.replaceWith(createPostCard(next, author, opts)); } catch (e) { location.reload(); } }) });
       items.push({ icon: 'pencil', label: "Modifier l'annonce", onClick: () => { location.href = `publish.html?edit=${encodeURIComponent(property.id)}`; } });
       items.push({ icon: 'pushpin', label: property.pinned ? 'Désépingler' : 'Épingler sur mon profil', onClick: togglePin });
       items.push({ icon: 'trash', label: "Supprimer l'annonce", danger: true, onClick: confirmDelete });

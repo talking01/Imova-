@@ -35,32 +35,55 @@ export async function clearDeal(property) {
 // Suggère « Loué » pour une annonce de location, « Vendu » sinon
 const guess = (p) => ((p.tokens || []).some((t) => ['location', 'louer', 'loue', 'louez', 'bail', 'loyer', 'locatif'].includes(t)) ? 'rented' : 'sold');
 
-// Fenêtre : état + garder visible ou retirer. onDone(changes) après l'enregistrement.
+// Fenêtre : « Le bien a été… » (vendu / loué / acquis) puis « Que devient l'annonce ? » (garder visible / retirer des listes).
+// Les choix sont de vrais boutons radio (cochés visiblement) ; la réponse choisie devient le badge affiché sur l'annonce.
 export function openDealModal(property, onDone = () => {}) {
   if (!guardAction('modifier votre annonce')) return;
   const cur = property.dealState || '';
-  let state = cur || guess(property);
-  let hidden = !!property.dealHidden;
+  const start = cur || guess(property);
+  const hiddenStart = !!property.dealHidden;
+  const opt = (name, value, title, hint, checked, ic) => `
+    <label class="deal-opt"><input type="radio" name="${name}" value="${value}" ${checked ? 'checked' : ''}>
+      <span class="deal-opt-box"><span class="deal-opt-ic">${icon(ic, 22)}</span><span class="deal-opt-text"><b>${esc(title)}</b><small>${esc(hint)}</small></span><span class="deal-opt-check">${icon('check', 16)}</span></span></label>`;
   openModal({
-    title: cur ? 'Annonce marquée comme conclue' : 'Marquer cette annonce comme conclue',
-    html: `<p class="muted" style="margin-bottom:10px">Dites si le bien est vendu, loué ou acquis, et choisissez ce que devient l'annonce. Vous pourrez changer ou retirer cette mention à tout moment.</p>
-      <div class="field"><label>Que s'est-il passé ?</label><div class="chips-wrap" id="dealState">${Object.entries(DEAL).map(([k, v]) => `<button type="button" class="pchip" data-s="${k}" aria-pressed="${k === state}" title="${esc(v.hint)}">${esc(v.label)}</button>`).join('')}</div></div>
-      <div class="field" style="margin-top:12px"><label>Et l'annonce ?</label>
-        <div class="plan-grid" role="radiogroup" id="dealVis" style="margin:0">
-          <button type="button" class="plan-card" role="radio" aria-checked="${!hidden}" data-v="keep" style="padding:12px"><span class="plan-label">Garder visible</span><span class="plan-sub">Elle reste dans les listes avec le badge « ${esc(DEAL[state].label)} ».</span></button>
-          <button type="button" class="plan-card" role="radio" aria-checked="${hidden}" data-v="hide" style="padding:12px"><span class="plan-label">Retirer des listes</span><span class="plan-sub">Archivée : seul vous la voyez, avec son badge.</span></button>
-        </div></div>
+    title: cur ? 'Annonce conclue' : 'Marquer comme conclue',
+    html: `<div class="deal-group" id="dealStateBox"><div class="deal-q">Le bien a été… <small class="muted" style="font-weight:500">(ce choix devient le badge de l'annonce)</small></div>
+        ${opt('dealState', 'sold', 'Vendu', 'Le bien a trouvé un acheteur', start === 'sold', 'tag')}
+        ${opt('dealState', 'rented', 'Loué', 'Le bien a trouvé un locataire', start === 'rented', 'key')}
+        ${opt('dealState', 'taken', 'Déjà acquis', 'Le bien n\'est plus disponible (autre cas)', start === 'taken', 'checkCircle')}
+      </div>
+      <div class="deal-group" id="dealVisBox"><div class="deal-q">Que devient l'annonce ?</div>
+        ${opt('dealVis', 'keep', 'Garder visible', 'Elle reste dans les listes avec le badge', !hiddenStart, 'eyeOpen')}
+        ${opt('dealVis', 'hide', 'Retirer des listes', 'Archivée : seul vous la voyez, avec son badge', hiddenStart, 'eyeOff')}
+      </div>
+      <div class="deal-preview">Aperçu du badge : <span class="deal-tag ${start}" id="dealPrev">${esc(DEAL[start].label)}</span></div>
       <p class="error" id="dealErr" hidden></p>`,
     actions: [
       { label: 'Annuler' },
-      ...(cur ? [{ label: 'Retirer la mention', danger: true, onClick: async () => { try { await clearDeal(property); toast('Mention retirée : l\'annonce est de nouveau disponible'); onDone({ cleared: true }); } catch (e) { console.error(e); toast(explainError(e, 'modifier votre annonce')); return false; } } }] : []),
+      ...(cur ? [{ label: 'Retirer la mention', danger: true, onClick: async () => { try { await clearDeal(property); toast("Mention retirée : l'annonce est de nouveau disponible"); onDone({ cleared: true }); } catch (e) { console.error(e); toast(explainError(e, 'modifier votre annonce')); return false; } } }] : []),
       { label: 'Enregistrer', primary: true, onClick: async (el) => {
-        try { await saveDeal(property, { state, hidden }); toast(hidden ? 'Annonce marquée et retirée des listes' : 'Annonce marquée comme ' + DEAL[state].label.toLowerCase()); onDone({ state, hidden }); } catch (e) { console.error(e); const er = el.querySelector('#dealErr'); er.textContent = explainError(e, 'modifier votre annonce'); er.hidden = false; return false; }
+        const state = (el.querySelector('input[name=dealState]:checked') || {}).value || start;
+        const hidden = ((el.querySelector('input[name=dealVis]:checked') || {}).value || 'keep') === 'hide';
+        try {
+          await saveDeal(property, { state, hidden });
+          toast(hidden ? `Annonce marquée « ${DEAL[state].label} » et retirée des listes` : `Annonce marquée « ${DEAL[state].label} »`);
+          onDone({ state, hidden });
+        } catch (e) {
+          console.error(e);
+          const er = el.querySelector('#dealErr');
+          er.textContent = e && e.code === 'permission-denied' ? "Enregistrement refusé : publiez la dernière version de firestore.rules (étape 11), puis réessayez." : explainError(e, 'modifier votre annonce');
+          er.hidden = false;
+          return false;
+        }
       } }
     ],
     onOpen: (el) => {
-      el.querySelector('#dealState').addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (!b) return; state = b.dataset.s; el.querySelectorAll('#dealState [data-s]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); el.querySelector('[data-v=keep] .plan-sub').textContent = `Elle reste dans les listes avec le badge « ${DEAL[state].label} ».`; });
-      el.querySelector('#dealVis').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; hidden = b.dataset.v === 'hide'; el.querySelectorAll('#dealVis [data-v]').forEach((x) => x.setAttribute('aria-checked', String(x === b))); });
+      el.addEventListener('change', (ev) => {
+        if (ev.target.name !== 'dealState') return;
+        const p = el.querySelector('#dealPrev');
+        p.className = `deal-tag ${ev.target.value}`;
+        p.textContent = DEAL[ev.target.value].label;
+      });
     }
   });
 }

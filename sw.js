@@ -4,7 +4,7 @@
 //   · images, vocaux et fichiers déjà vus (Cloudinary) : gardés sur l'appareil dans des limites raisonnables, lisibles hors ligne ;
 //   · pages sensibles (inscription, confidentialité, connexion, badge, examen, administration...) : JAMAIS gardées, jamais lisibles hors ligne ;
 //   · notifications du navigateur (clic → ouvre la bonne page).
-const VERSION = 'cffad9ba38';
+const VERSION = 'd32198f23b';
 const SHELL = 'imova-shell-' + VERSION;
 const FB = 'imova-firebase-v1';
 const MEDIA = 'imova-media'; // survit aux mises à jour : médias des messages

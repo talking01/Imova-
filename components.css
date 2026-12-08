@@ -213,3 +213,44 @@ img, video, canvas, svg { max-width: 100%; }
 .deal-tag.rented { background: rgba(24, 119, 242, .14); color: #1877F2; }
 .deal-tag.taken { background: rgba(106, 75, 214, .14); color: #6a4bd6; }
 .deal-tag.archived { background: var(--surface-2); color: var(--text-muted); }
+
+
+/* ───────── Barre du haut compacte + barre de navigation du bas (Accueil, Messages, Profil) ───────── */
+.searchrow { padding: 4px 10px 6px; }
+.searchrow .searchpill { margin: 0; }
+.navbar { margin-bottom: 0; }
+.bottomnav { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: min(100%, var(--page-max)); z-index: 70; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--surface) 90%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); border-top: 1px solid var(--border); border-radius: 22px 22px 0 0; box-shadow: 0 -8px 28px rgba(0, 0, 0, .14); }
+.bottomnav a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px 4px 5px; border-radius: 16px; color: var(--text-muted); font-size: .72rem; font-weight: 700; letter-spacing: .01em; text-decoration: none; transition: color .15s, background .15s, transform .12s; -webkit-tap-highlight-color: transparent; }
+.bottomnav a:active { transform: scale(.94); }
+.bottomnav .bn-ic { position: relative; display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 999px; transition: background .2s; }
+.bottomnav a[aria-current="page"] { color: var(--text); }
+.bottomnav a[aria-current="page"] .bn-ic { background: rgba(212, 162, 76, .22); color: var(--accent); }
+.bottomnav a[aria-current="page"] .bn-ic svg { stroke-width: 2.2; }
+.bottomnav .bn-ic .badge { position: absolute; top: -4px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--danger); color: #fff; font-size: .68rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--surface); }
+.bottomnav .bn-ic .badge[hidden] { display: none; }
+body.has-bottomnav { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+
+
+/* ───────── Fenêtre « Marquer comme vendu, loué ou acquis » : choix cochés bien visibles ───────── */
+.deal-group { display: grid; gap: 8px; margin-bottom: 14px; }
+.deal-q { font-weight: 800; font-size: .95rem; }
+.deal-opt { display: block; cursor: pointer; }
+.deal-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.deal-opt-box { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 2px solid var(--border); background: var(--surface); transition: border-color .15s, background .15s, box-shadow .15s; }
+.deal-opt-ic { flex: none; width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--surface-2); color: var(--text-muted); }
+.deal-opt-text { flex: 1; min-width: 0; display: grid; }
+.deal-opt-text small { color: var(--text-muted); font-size: .8rem; }
+.deal-opt-check { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; color: transparent; }
+.deal-opt input:checked + .deal-opt-box { border-color: var(--accent); background: rgba(212, 162, 76, .12); box-shadow: 0 0 0 3px rgba(212, 162, 76, .18); }
+.deal-opt input:checked + .deal-opt-box .deal-opt-ic { background: var(--accent); color: #2d2208; }
+.deal-opt input:checked + .deal-opt-box .deal-opt-check { background: var(--accent); border-color: var(--accent); color: #2d2208; }
+.deal-opt input:focus-visible + .deal-opt-box { outline: 2px solid var(--accent); outline-offset: 2px; }
+.deal-preview { padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font-size: .9rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+
+/* ───────── Fenêtres : toujours AU-DESSUS de la barre du bas, défilables, boutons toujours atteignables ───────── */
+.overlay { z-index: 100; }
+#toast-root { z-index: 120; bottom: calc(86px + env(safe-area-inset-bottom)); }
+.bottomnav { z-index: 55; }
+.modal { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.modal-actions { position: sticky; bottom: -22px; margin-bottom: -22px; padding: 12px 0 22px; background: var(--surface); z-index: 2; }
