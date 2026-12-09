@@ -17,6 +17,7 @@ const NAV = [
   ['admin-reports.html', 'Signalements', 'flag', 1],
   ['admin-examinations.html', 'Examens', 'shield', 2],
   ['admin-verifications.html', 'Vérifications', 'badge', 2],
+  ['admin-boosts.html', 'Boosts', 'trending', 2],
   ['admin-moderation.html', 'Modération', 'eyeOff', 1],
   ['admin-properties.html', 'Annonces', 'building', 1],
   ['admin-users.html', 'Utilisateurs', 'users', 2],

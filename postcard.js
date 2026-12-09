@@ -1,4 +1,5 @@
 // Imova — postcard.js : la carte d'une annonce (comme sur ton croquis de l'accueil)
+import { trackBoost, hideBoost, whyHtml } from './boosts.js';
 import { openDealModal, dealRibbonHtml, dealTagsHtml, dealLabel } from './deals.js';
 import { icon } from './icons.js';
 import { openSheet, openModal } from './modal.js';
@@ -36,6 +37,7 @@ export function createPostCard(property, author = {}, opts = {}) {
   const faved0 = st.faved.has(property.id);
   const el = document.createElement('article');
   el.className = 'post card' + (property.dealState ? ' deal' : '');
+  el.dataset.pid = property.id;
   const name = author.name || 'Utilisateur';
   const media = (Array.isArray(property.media) ? property.media : []).filter((m) => m && m.url);
   const desc = String(property.description || '');
@@ -178,7 +180,12 @@ export function createPostCard(property, author = {}, opts = {}) {
     const me = getUser();
     const own = !!me && me.uid === property.authorId;
     const items = [];
+    if (opts.sponsored) {
+      items.push({ icon: 'info', label: 'Pourquoi je vois cette annonce ?', onClick: () => showWhy(opts.sponsored) });
+      items.push({ icon: 'eyeOff', label: 'Masquer cette publicité', onClick: () => { hideBoost(opts.sponsored.id); el.remove(); toast('Publicité masquée'); } });
+    }
     if (own) {
+      if (property.status === 'active' && !property.dealState) items.push({ icon: 'trending', label: 'Booster cette annonce', onClick: () => { location.href = `boost.html?type=property&id=${encodeURIComponent(property.id)}`; } });
       items.push({ icon: 'checkCircle', label: property.dealState ? `Marquée « ${dealLabel(property.dealState)} » : modifier ou retirer` : 'Marquer comme vendu, loué ou acquis', onClick: () => openDealModal(property, (r) => { try { const next = { ...property }; if (r.cleared) { delete next.dealState; delete next.dealHidden; delete next.dealAt; } else { next.dealState = r.state; next.dealHidden = r.hidden; next.dealAt = new Date(); } el.replaceWith(createPostCard(next, author, opts)); } catch (e) { location.reload(); } }) });
       items.push({ icon: 'pencil', label: "Modifier l'annonce", onClick: () => { location.href = `publish.html?edit=${encodeURIComponent(property.id)}`; } });
       items.push({ icon: 'pushpin', label: property.pinned ? 'Désépingler' : 'Épingler sur mon profil', onClick: togglePin });
@@ -223,5 +230,29 @@ export function createPostCard(property, author = {}, opts = {}) {
       case 'more': openMenu(); break;
     }
   });
+  // Annonce sponsorisée (boost) : étiquette, mesure d'affichage et de clic
+  if (opts.sponsored) setupSponsored(el, opts.sponsored);
   return el;
+}
+
+
+// ───────── Publicité (boost)
+function showWhy(b) {
+  openModal({ title: 'Pourquoi je vois cette annonce ?', html: whyHtml(b), actions: [{ label: 'Fermer', primary: true }] });
+}
+function setupSponsored(el, b) {
+  el.classList.add('sponsored');
+  el.insertAdjacentHTML('afterbegin', `<div class="sponsored-bar"><span class="tag">Sponsorisé</span><a data-why role="button" tabindex="0">Pourquoi cette pub ?</a></div>`);
+  el.querySelector('[data-why]').addEventListener('click', () => showWhy(b));
+  // affichage compté quand au moins la moitié de la carte reste visible 1 seconde
+  if ('IntersectionObserver' in window) {
+    let timer = null;
+    const io = new IntersectionObserver((es) => {
+      es.forEach((x) => {
+        if (x.isIntersecting && x.intersectionRatio >= 0.5) { timer = setTimeout(() => { trackBoost(b, 'imp'); io.disconnect(); }, 1000); } else { clearTimeout(timer); }
+      });
+    }, { threshold: [0.5] });
+    io.observe(el);
+  }
+  el.addEventListener('click', (e) => { if (e.target.closest('a[href]:not([data-why]), [data-act="chat"], [data-act="discuss"]')) trackBoost(b, 'click'); });
 }

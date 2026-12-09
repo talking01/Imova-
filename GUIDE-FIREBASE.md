@@ -163,6 +163,15 @@ Ensuite, le propriétaire ajoute ou retire des membres lui-même dans **Administ
 1. **Règles Firestore** : republier `firestore.rules` (A7) : sans cela, « Enregistrer » dans « Marquer comme vendu, loué ou acquis » est refusé (un message le dit dans la fenêtre).
 2. **Déposer `sw.js`** avec tous les autres fichiers (voir A11 sexies).
 
+### A11 octies. Boosts (promotion payante) et pages juridiques
+1. **Règles Firestore** : republier `firestore.rules` (A7). **Obligatoire** : sans cela, la création d'un boost est refusée. Elle ajoute les collections `boosts`, `boostPayments`, `boostEvents` et le document `platformSettings/boost`.
+2. **Déposer `sw.js`** et tous les nouveaux fichiers (voir A11 sexies).
+3. **Réglez les tarifs avant d'ouvrir** : *Administration → Boosts → Tarifs*. Renseignez surtout les **numéros Mobile Money** (M-Pesa, Airtel Money, Orange Money) et le nom du titulaire : c'est là que les annonceurs enverront l'argent. Vous y réglez aussi les prix par portée, les majorations de ciblage, les remises de durée, les codes promo et la durée maximale.
+4. **Valider les demandes** : *Administration → Boosts → À valider*. Vérifiez la référence et le montant reçus sur votre compte Mobile Money, puis « Valider et lancer ». Le boost s'arrête ensuite tout seul.
+5. **Compte « Support Imova »** : le boutons « Écrire au support » des pages juridiques et du boost utilisent `SUPPORT_UID` dans `app-config.js` (voir le guide du support).
+6. **Aucun index** à créer pour les boosts.
+7. **Pages juridiques** : `policy.html` (centre juridique) et neuf pages `legal-*.html`. Complétez les informations de l'exploitant (nom légal, adresse, e-mail) dans le document Word fourni, puis dans `legal-content.js` si vous voulez les afficher sur le site (les passages « à compléter » sont masqués sur le site).
+
 ### A12. Bonnes pratiques
 - Ne passe **jamais** Firestore en mode test, ne publie jamais de clé secrète.
 - Garde la validation en deux étapes sur le compte Google propriétaire.

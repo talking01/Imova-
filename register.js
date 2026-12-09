@@ -100,7 +100,7 @@ function stepSummary() {
     <p class="lead">Tout est correct ? Vous pourrez modifier la plupart de ces informations plus tard, dans Confidentialité.</p>
     ${summaryRows()}
     <div class="info-box">${icon('info', 18)}<span><strong>D'autres informations pourront vous être demandées ultérieurement</strong> en cas de besoin (par exemple pour vérifier votre identité ou ${isAgency() ? "les documents de l'agence" : 'votre profil'}).</span></div>
-    <label class="check-row"><input type="checkbox" id="consent"><span>En m'inscrivant, j'accepte les <a href="policy.html#conditions" target="_blank" rel="noopener">conditions d'utilisation</a> et la <a href="policy.html#confidentialite" target="_blank" rel="noopener">politique de confidentialité</a> d'Imova.</span></label>
+    <label class="check-row"><input type="checkbox" id="consent"><span>En m'inscrivant, j'accepte les <a href="legal-conditions.html" target="_blank" rel="noopener">conditions d'utilisation</a> et la <a href="policy.html#confidentialite" target="_blank" rel="noopener">politique de confidentialité</a> d'Imova.</span></label>
     <p class="error" id="consentErr" hidden>Vous devez accepter les politiques pour créer votre compte.</p>
     <div class="form-error" id="formError" role="alert" hidden></div>`;
 }

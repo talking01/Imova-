@@ -5,6 +5,8 @@ import { getUserDoc } from './users.js';
 import { fetchByAuthor } from './properties.js';
 import { timeline, countEvents, periodGroups, utcDay } from './stats.js';
 import { DEAL, dealLabel } from './deals.js';
+import { listMyBoosts } from './boosts.js';
+import { stateOf } from './boost-config.js';
 import { lineChart, barChart } from './charts.js';
 import { pageHeader, bindBack, emptyState, skeletonCard, stars, average, formatAverage } from './components.js';
 import { isConfigured } from './firebase.js';
@@ -16,7 +18,7 @@ document.getElementById('pageHeader').innerHTML = pageHeader('Tableau de bord');
 bindBack();
 
 const PERIODS = { 7: { n: 7, label: '7 jours' }, 30: { n: 10, label: '30 jours' }, 90: { n: 9, label: '90 jours' } };
-let me = null, user = null, myPosts = [], days = 30;
+let me = null, user = null, myPosts = [], myBoosts = [], days = 30;
 
 const labelOf = (d, span) => (span <= 1.2 * 86400000 ? d.toLocaleDateString('fr-FR', { weekday: 'short' }) : d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }));
 
@@ -88,6 +90,7 @@ async function loadPeriod() {
       <section class="card chart-card"><h3>Annonces conclues</h3><p class="chart-sub">${dealsNow.length} sur ${PERIODS[days].label} — vendues, louées ou acquises</p>${barChart({ labels, values: dealSeries, name: 'Annonces conclues', alt: true })}</section>
       <section class="card chart-card"><h3>Nouvelles conversations</h3><p class="chart-sub">${sum(convs)} sur ${PERIODS[days].label}</p>${barChart({ labels, values: convs, name: 'Nouvelles conversations', alt: true })}</section>
       ${recentDeals.length ? `<h3 class="section-title">Dernières annonces conclues</h3><section class="card rank">${recentDeals.map((p) => `<a class="rank-row" href="property.html?id=${encodeURIComponent(p.id)}"><span class="deal-tag ${esc(p.dealState)}">${esc(dealLabel(p.dealState))}</span><span class="rank-text"><strong>${esc(p.title)}</strong><small>${esc(new Date(ms(p.dealAt)).toLocaleDateString('fr-FR'))} · en ${Math.max(0, Math.round((ms(p.dealAt) - ms(p.createdAt)) / 86400000))} jour(s)${p.dealHidden ? ' · archivée' : ''}</small></span></a>`).join('')}</section>` : ''}
+      <section class="card" style="padding:14px;display:grid;gap:8px"><h3 style="margin:0">Boosts</h3><p class="chart-sub" style="margin:0">${myBoosts.filter((b) => stateOf(b) === 'running').length} en cours · ${compact(myBoosts.reduce((s, b) => s + (b.impTotal || 0), 0))} personnes touchées · ${compact(myBoosts.reduce((s, b) => s + (b.clickTotal || 0), 0))} clics au total</p><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-primary" href="boost.html">Booster</a><a class="btn btn-ghost" href="boosts.html">Mes boosts</a></div></section>
       <h3 class="section-title">Vos annonces les plus vues</h3>
       ${top.length ? `<section class="card rank">${top.map((p, i) => `
         <a class="rank-row" href="property.html?id=${encodeURIComponent(p.id)}"><span class="rank-n">${i + 1}</span>
@@ -114,6 +117,7 @@ async function run() {
   if (!me) { location.replace(loginUrl()); return; }
   try {
     user = await getUserDoc(me.uid);
+    try { myBoosts = await listMyBoosts(me.uid); } catch (e) { myBoosts = []; }
     myPosts = [];
     let page = { cursor: null, done: false };
     for (let i = 0; i < 3 && !page.done; i++) { page = await fetchByAuthor(me.uid, { size: 100, after: page.cursor, includeHidden: true }); myPosts.push(...page.items); } // jusqu'à 300 annonces

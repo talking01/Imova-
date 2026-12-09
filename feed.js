@@ -1,6 +1,7 @@
 // Imova — feed.js : le fil d'annonces de index.html (défilement continu)
 // Un seul fil : les annonces de tous les utilisateurs, classées selon vos centres d'intérêt (et par fraîcheur au début).
-import { fetchProperties, loadAuthors, fetchByIds } from './properties.js';
+import { eligibleBoosts, trackBoost } from './boosts.js';
+import { fetchProperties, loadAuthors, fetchByIds, getProperty } from './properties.js';
 import { buildForYou, suggestProfiles, ensureRecommendations } from './recommend.js';
 import { getLikedSet, getFavoriteIds } from './likes.js';
 import { markSeen, getProfile, personalizationOn } from './interests.js';
@@ -35,12 +36,36 @@ async function loadStates(ids) {
 }
 
 async function appendCards(entries, my) {
+  entries = entries.filter((e) => !adProps.has(e.p && e.p.id ? e.p.id : e.id));
   const ids = entries.map((e) => e.p.id);
   const [authors] = await Promise.all([loadAuthors(entries.map((e) => e.p.authorId)), loadStates(ids)]);
   if (my !== run) return;
   entries.forEach((e) => feed.appendChild(createPostCard(e.p, authors.get(e.p.authorId), { state: states, reason: e.reason })));
   markSeen(ids);
+  await insertAds(entries, my);
   hydrateIcons(feed);
+}
+
+// Annonces sponsorisées (boosts) : une après la 2e carte du premier lot, puis une toutes les 3-4 cartes, étiquetées « Sponsorisé »
+const adShown = new Set(), adProps = new Set();
+async function insertAds(entries, my) {
+  if (!me) return;
+  try {
+    const ads = (await eligibleBoosts('property', { limit: first ? 2 : 1 })).filter((b) => !adShown.has(b.id));
+    if (!ads.length || my !== run) return;
+    const cards = [...feed.querySelectorAll(':scope > article.post')].slice(-entries.length);
+    for (let i = 0; i < ads.length; i++) {
+      const b = ads[i];
+      const p = await getProperty(b.targetId).catch(() => null);
+      if (!p || p.status !== 'active' || my !== run) continue;
+      const authors = await loadAuthors([p.authorId]);
+      adShown.add(b.id); adProps.add(p.id);
+      // l'annonce sponsorisée remplace sa version normale : elle ne s'affiche pas deux fois
+      feed.querySelectorAll(`article.post[data-pid="${p.id}"]:not(.sponsored)`).forEach((x) => x.remove());
+      const anchor = cards[Math.min(first ? 1 + i * 4 : 2, cards.length - 1)];
+      if (anchor) anchor.after(createPostCard(p, authors.get(p.authorId), { state: states, sponsored: b }));
+    }
+  } catch (e) { /* les publicités sont facultatives */ }
 }
 
 function showCache(on) { cacheNotice.hidden = !on; }
@@ -116,20 +141,28 @@ async function loadMore() {
 async function insertSuggestions(my) {
   try {
     const list = await suggestProfiles({ me, limit: 8 });
-    if (my !== run || !list.length) return;
+    const [ad] = me ? await eligibleBoosts('profile', { limit: 1 }) : [];
+    let adUser = null;
+    if (ad && !list.some(({ u }) => u.id === ad.targetId)) { try { const au = await getUserDoc(ad.targetId); if (au && au.name) adUser = { u: { ...au, id: ad.targetId }, reason: 'Sponsorisé' }; } catch (e) { /* ignoré */ } }
+    if (my !== run || (!list.length && !adUser)) return;
     const cards = feed.querySelectorAll(':scope > article.post');
     const anchor = cards[Math.min(3, cards.length - 1)];
     if (!anchor) return;
     const sec = document.createElement('section');
     sec.className = 'suggest';
-    sec.innerHTML = `<h3>Profils à suivre</h3><div class="suggest-row">${list.map(({ u, reason }) => `
-      <div class="card suggest-card">
+    sec.innerHTML = `<h3>Profils à suivre</h3><div class="suggest-row">${[...(adUser ? [adUser] : []), ...list].map(({ u, reason }) => `
+      <div class="card suggest-card${adUser && u.id === adUser.u.id ? ' sponsored' : ''}" ${adUser && u.id === adUser.u.id ? `data-boost="${esc(ad.id)}"` : ''}>${adUser && u.id === adUser.u.id ? '<span class="sp-tag">Sponsorisé</span>' : ''}
         <a href="profile.html?id=${encodeURIComponent(u.id)}" class="avatar">${u.photoUrl ? `<img src="${esc(optimized(u.photoUrl, 120))}" alt="">` : esc((u.name || '?').trim().charAt(0).toUpperCase())}</a>
         <strong>${esc(u.name)}${verifiedMark(u.verified, 14)}</strong>
         <small>${esc(reason)}</small>
         <button class="btn btn-primary" data-follow="${esc(u.id)}">Suivre</button>
       </div>`).join('')}</div>`;
     anchor.after(sec);
+    if (adUser) {
+      const card = sec.querySelector('[data-boost]');
+      if ('IntersectionObserver' in window && card) { const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { setTimeout(() => trackBoost(ad, 'imp'), 800); io.disconnect(); } }, { threshold: 0.6 }); io.observe(card); }
+      if (card) card.addEventListener('click', (e) => { if (e.target.closest('a')) trackBoost(ad, 'click'); if (e.target.closest('[data-follow]')) trackBoost(ad, 'follow'); });
+    }
     sec.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-follow]');
       if (!b || !requireAuth('suivre ce profil')) return;

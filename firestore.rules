@@ -1,5 +1,5 @@
 rules_version = '2';
-// RÈGLES — Phase 3, étape 11 (annonces vendues, louées ou acquises ; étape 10 : restrictions, suspensions et suppressions de comptes avec examen, notifications personnalisées, blocage réciproque ; étape 9 : badge payant à durée, dossier de vérification avec documents ; étape 8 : annonces, J'aime, favoris, profils, abonnements, avis, messagerie, badge de vérification,
+// RÈGLES — Phase 3, étape 12 (boosts : promotion payante des annonces et des profils ; étape 11 : annonces vendues, louées ou acquises ; étape 10 : restrictions, suspensions et suppressions de comptes avec examen, notifications personnalisées, blocage réciproque ; étape 9 : badge payant à durée, dossier de vérification avec documents ; étape 8 : annonces, J'aime, favoris, profils, abonnements, avis, messagerie, badge de vérification,
 // statistiques, administration avec rôles, notifications, confidentialité, INFORMATIONS PERSONNELLES privées,
 // INTÉRÊTS et RECOMMANDATIONS de chaque compte).
 service cloud.firestore {
@@ -113,6 +113,9 @@ service cloud.firestore {
     function verificationOpen() { return !exists(settingsPath()) || get(settingsPath()).data.get('verificationOpen', true); }
     // jour (UTC) au format AAAAMMJJ, pour les événements de statistiques (un par visiteur, élément et jour)
     function pad2(n) { return n < 10 ? '0' + string(n) : string(n); }
+    function boostPath(bid) { return /databases/$(database)/documents/boosts/$(bid); }
+    function boostPayPath(bid) { return /databases/$(database)/documents/boostPayments/$(bid); }
+    function boostEventPath(eid) { return /databases/$(database)/documents/boostEvents/$(eid); }
     function dayString(t) { return string(t.year()) + pad2(t.month()) + pad2(t.day()); }
     function eventPath(eid) { return /databases/$(database)/documents/events/$(eid); }
     function cloudUrl(u) { return u is string && u.size() <= 400 && u.matches('https://res\\.cloudinary\\.com/.*'); }
@@ -706,7 +709,7 @@ service cloud.firestore {
             && id == 'review_' + request.auth.uid
             && existsAfter(reviewPath(uid, request.auth.uid)))
           ||
-          (request.resource.data.type in ['moderation', 'verification', 'system'] && isStaff())
+          (request.resource.data.type in ['moderation', 'verification', 'system', 'boost'] && isStaff())
         );
       // Notification personnalisée envoyée à toute une catégorie : le destinataire en garde une copie à sa première lecture
       // (titre et message identiques à ceux de l'annonce de l'équipe, et catégorie concernée)
@@ -722,6 +725,20 @@ service cloud.firestore {
         && request.resource.data.title == get(/databases/$(database)/documents/broadcasts/$(id.replace('broadcast_', ''))).data.title
         && request.resource.data.body == get(/databases/$(database)/documents/broadcasts/$(id.replace('broadcast_', ''))).data.body
         && get(/databases/$(database)/documents/broadcasts/$(id.replace('broadcast_', ''))).data.audience in ['all', get(userPath(uid)).data.type];
+
+      // Boost : confirmation de la demande, fin de la diffusion (créées par l'annonceur pour lui-même, liées à son propre boost)
+      allow create: if signedIn()
+        && uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['type', 'actorId', 'refId', 'title', 'body', 'link', 'read', 'createdAt'])
+        && request.resource.data.type == 'boost'
+        && request.resource.data.actorId == uid
+        && request.resource.data.read == false
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.title is string && request.resource.data.title.size() <= 120
+        && request.resource.data.body is string && request.resource.data.body.size() <= 200
+        && request.resource.data.link.matches('[a-z0-9-]+\\.html(\\?[A-Za-z0-9=_&%.-]*)?')
+        && id.matches('boost_.*')
+        && get(boostPath(request.resource.data.refId)).data.ownerId == uid;
 
       // rappel « votre badge expire bientôt » : créé par le titulaire lui-même, seulement dans les 8 jours avant la fin
       allow create: if signedIn()
@@ -847,6 +864,139 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.createdBy == request.auth.uid;
       allow update, delete: if false;
+    }
+
+    // ───────── Boosts : promotion payante d'une annonce ou d'un profil (validation par l'administration, pas de paiement intégré)
+    // Un boost « approved » est lisible par tous les comptes connectés (c'est ce qui permet de l'afficher). Les données de paiement sont à part.
+    match /boosts/{id} {
+      allow read: if signedIn() && (resource.data.ownerId == request.auth.uid || isStaff() || resource.data.status == 'approved');
+
+      allow create: if signedIn()
+        && notSuspended()
+        && request.resource.data.keys().hasOnly(['ownerId', 'ownerType', 'targetType', 'targetId', 'title', 'image', 'objective', 'reach', 'gender', 'ageMin', 'ageMax', 'interests', 'places', 'days', 'startsAt', 'status', 'createdAt', 'impTotal', 'clickTotal'])
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerType in ['particulier', 'agence']
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.impTotal == 0 && request.resource.data.clickTotal == 0
+        && request.resource.data.targetType in ['property', 'profile']
+        && (request.resource.data.targetType == 'profile'
+            ? request.resource.data.targetId == request.auth.uid
+            : (get(propertyPath(request.resource.data.targetId)).data.authorId == request.auth.uid
+               && get(propertyPath(request.resource.data.targetId)).data.status == 'active'))
+        && request.resource.data.title is string && request.resource.data.title.size() <= 120
+        && request.resource.data.image is string && request.resource.data.image.size() <= 400
+        && request.resource.data.objective in ['views', 'messages', 'followers', 'visits']
+        && request.resource.data.reach is int && request.resource.data.reach >= 50 && request.resource.data.reach <= 200000
+        && request.resource.data.gender in ['all', 'M', 'F']
+        && request.resource.data.ageMin is int && request.resource.data.ageMax is int
+        && request.resource.data.ageMin >= 18 && request.resource.data.ageMax <= 99 && request.resource.data.ageMin <= request.resource.data.ageMax
+        && request.resource.data.interests is list && request.resource.data.interests.size() <= 6
+        && request.resource.data.places is list && request.resource.data.places.size() <= 8
+        && request.resource.data.days is int && request.resource.data.days >= 1 && request.resource.data.days <= 90
+        && request.resource.data.startsAt is timestamp
+        && request.resource.data.startsAt.toMillis() >= request.time.toMillis() - 86400000
+        && existsAfter(boostPayPath(id));
+
+      // L'annonceur annule une demande pas encore validée
+      allow update: if signedIn() && resource.data.ownerId == request.auth.uid
+        && resource.data.status == 'pending' && request.resource.data.status == 'cancelled'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time;
+      // Il met en pause un boost en cours...
+      allow update: if signedIn() && resource.data.ownerId == request.auth.uid && notSuspended()
+        && resource.data.status == 'approved' && request.resource.data.status == 'paused'
+        && resource.data.startsAt <= request.time && resource.data.endsAt > request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'pausedAt', 'updatedAt'])
+        && request.resource.data.pausedAt == request.time && request.resource.data.updatedAt == request.time;
+      // ... et le reprend : le temps de pause n'est pas décompté
+      allow update: if signedIn() && resource.data.ownerId == request.auth.uid && notSuspended()
+        && resource.data.status == 'paused' && request.resource.data.status == 'approved'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'endsAt', 'pausedAt', 'updatedAt'])
+        && !('pausedAt' in request.resource.data)
+        && request.resource.data.endsAt.toMillis() > request.time.toMillis()
+        && request.resource.data.endsAt.toMillis() <= resource.data.endsAt.toMillis() + (request.time.toMillis() - resource.data.pausedAt.toMillis()) + 60000
+        && request.resource.data.updatedAt == request.time;
+      // Fin automatique : la durée est écoulée
+      allow update: if signedIn() && (resource.data.ownerId == request.auth.uid || isAdmin())
+        && resource.data.status == 'approved' && request.resource.data.status == 'completed'
+        && resource.data.endsAt <= request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time;
+      // Compteurs publics : +1 seulement avec l'événement du jour (un par visiteur, par jour et par type)
+      allow update: if signedIn() && resource.data.status == 'approved' && resource.data.ownerId != request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['impTotal'])
+        && request.resource.data.impTotal == resource.data.impTotal + 1
+        && !exists(boostEventPath(id + '_' + request.auth.uid + '_' + dayString(request.time) + '_imp'))
+        && existsAfter(boostEventPath(id + '_' + request.auth.uid + '_' + dayString(request.time) + '_imp'));
+      allow update: if signedIn() && resource.data.status == 'approved' && resource.data.ownerId != request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clickTotal'])
+        && request.resource.data.clickTotal == resource.data.clickTotal + 1
+        && !exists(boostEventPath(id + '_' + request.auth.uid + '_' + dayString(request.time) + '_click'))
+        && existsAfter(boostEventPath(id + '_' + request.auth.uid + '_' + dayString(request.time) + '_click'));
+      // L'administration valide, refuse, met en pause, arrête ou prolonge
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'startsAt', 'endsAt', 'approvedAt', 'approvedBy', 'rejectReason', 'pausedAt', 'days', 'note', 'updatedAt'])
+        && request.resource.data.status in ['approved', 'paused', 'completed', 'rejected', 'cancelled']
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Données de paiement d'un boost : lisibles seulement par l'annonceur et l'administration
+    match /boostPayments/{id} {
+      allow get, list: if signedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if signedIn() && notSuspended()
+        && request.resource.data.keys().hasOnly(['ownerId', 'boostId', 'amount', 'currency', 'perDay', 'days', 'subtotal', 'discountPct', 'extraPct', 'couponCode', 'couponPct', 'method', 'phone', 'reference', 'proofUrl', 'paymentStatus', 'createdAt'])
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.boostId == id
+        && request.resource.data.paymentStatus == 'submitted'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.amount is number && request.resource.data.amount >= 0
+        && request.resource.data.reference is string && request.resource.data.reference.size() >= 4 && request.resource.data.reference.size() <= 60
+        && request.resource.data.phone is string && request.resource.data.phone.size() <= 30
+        && request.resource.data.proofUrl is string && request.resource.data.proofUrl.size() <= 400
+        && existsAfter(boostPath(id));
+      // l'annonceur peut corriger sa référence ou ajouter une preuve tant que le paiement n'est pas confirmé
+      allow update: if signedIn() && resource.data.ownerId == request.auth.uid
+        && resource.data.paymentStatus != 'confirmed'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reference', 'phone', 'proofUrl', 'paymentStatus', 'updatedAt'])
+        && request.resource.data.paymentStatus == 'submitted'
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paymentStatus', 'confirmedAt', 'confirmedBy', 'amountConfirmed', 'adminNote', 'updatedAt'])
+        && request.resource.data.paymentStatus in ['submitted', 'confirmed', 'refused', 'refunded']
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Statistiques d'un boost : un événement par visiteur, par jour et par type (lisible par l'annonceur et l'administration)
+    match /boostEvents/{id} {
+      allow get, list: if signedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['boostId', 'ownerId', 'viewerId', 'kind', 'day', 'createdAt'])
+        && request.resource.data.viewerId == request.auth.uid
+        && request.resource.data.ownerId != request.auth.uid
+        && request.resource.data.kind in ['imp', 'click', 'follow', 'message']
+        && request.resource.data.day == dayString(request.time)
+        && request.resource.data.createdAt == request.time
+        && id == request.resource.data.boostId + '_' + request.auth.uid + '_' + dayString(request.time) + '_' + request.resource.data.kind
+        && get(boostPath(request.resource.data.boostId)).data.ownerId == request.resource.data.ownerId
+        && get(boostPath(request.resource.data.boostId)).data.status == 'approved';
+      allow update, delete: if false;
+    }
+
+    // Tarifs du boost : réglables par les administrateurs
+    match /platformSettings/boost {
+      allow read: if true;
+      allow write: if isAdmin()
+        && request.resource.data.keys().hasOnly(['enabled', 'currency', 'fcPerUsd', 'reachTiers', 'targeting', 'profileMultiplier', 'durationDiscounts', 'minDays', 'maxDays', 'maxScheduleAheadDays', 'maxActivePerUser', 'requireVerified', 'paymentIntro', 'paymentMethods', 'coupons', 'updatedAt', 'updatedBy'])
+        && request.resource.data.enabled is bool
+        && request.resource.data.reachTiers is list && request.resource.data.reachTiers.size() >= 1 && request.resource.data.reachTiers.size() <= 12
+        && request.resource.data.paymentMethods is list && request.resource.data.paymentMethods.size() <= 8
+        && request.resource.data.coupons is list && request.resource.data.coupons.size() <= 30
+        && request.resource.data.paymentIntro is string && request.resource.data.paymentIntro.size() <= 600
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
     }
 
     match /{document=**} {

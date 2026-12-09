@@ -23,7 +23,7 @@ let me, prefs, convs = [], stored = [], cursor = null, doneStored = false, posts
 const seenKey = () => 'imova-notif-seen-' + me.uid;
 let seenAt = 0;
 
-const IC = { message: 'message', follow: 'user', like: 'thumb', review: 'star', moderation: 'shield', verification: 'badge', system: 'badge', post: 'building' };
+const IC = { message: 'message', follow: 'user', like: 'thumb', review: 'star', moderation: 'shield', verification: 'badge', system: 'badge', boost: 'trending', post: 'building' };
 const PREF_OF = { follow: 'follows', like: 'likes', review: 'reviews' };
 const nameOf = (id) => (authors.get(id) || {}).name || 'Utilisateur';
 

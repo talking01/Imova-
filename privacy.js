@@ -154,7 +154,7 @@ function modalPersonal() {
       ${field('pBirth', 'Date de naissance', 'date', `min="${min}" max="${max}" value="${esc(f.birthDate)}"`)}
       <div class="field" style="margin-bottom:12px"><label for="pPhone">Téléphone</label><div class="phone-row"><select class="select" id="pDial" aria-label="Pays">${countries}</select><input class="input" id="pPhone" type="tel" inputmode="tel" maxlength="20" value="${esc(f.phone)}"></div></div>
       ${field('pMail', 'E-mail de contact', 'email', `maxlength="200" value="${esc(f.email)}" autocapitalize="none"`)}
-      ${create ? '<label class="check-row" style="margin-bottom:10px"><input type="checkbox" id="pConsent"><span>J\'accepte les <a href="policy.html#conditions" target="_blank" rel="noopener">conditions d\'utilisation</a> et la <a href="policy.html#confidentialite" target="_blank" rel="noopener">politique de confidentialité</a>.</span></label>' : ''}
+      ${create ? '<label class="check-row" style="margin-bottom:10px"><input type="checkbox" id="pConsent"><span>J\'accepte les <a href="legal-conditions.html" target="_blank" rel="noopener">conditions d\'utilisation</a> et la <a href="policy.html#confidentialite" target="_blank" rel="noopener">politique de confidentialité</a>.</span></label>' : ''}
       ${errHtml}`,
     actions: [{ label: 'Annuler' }, { label: 'Enregistrer', primary: true, onClick: async (el) => {
       const val = (id) => el.querySelector('#' + id).value;

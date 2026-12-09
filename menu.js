@@ -18,10 +18,11 @@ const TYPES = { particulier: 'Particulier', agence: 'Agence' };
 const LINKS_AFTER_MODE = [
   { icon: 'heart', label: 'Mes favoris', href: 'favorites.html' },
   { icon: 'chart', label: 'Tableau de bord', href: 'dashboard.html' },
+  { icon: 'trending', label: 'Booster / Mes boosts', href: 'boosts.html' },
   { icon: 'badge', label: 'Vérification', href: 'badge.html' },
   { icon: 'lock', label: 'Confidentialité', href: 'privacy.html' },
   { icon: 'help', label: 'Aide et assistance', href: 'help.html' },
-  { icon: 'file', label: 'Politique de confidentialité', href: 'policy.html' }
+  { icon: 'file', label: 'Politiques et conditions', href: 'policy.html' }
 ];
 
 const linkRow = (ic, label, href) =>

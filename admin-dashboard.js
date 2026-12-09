@@ -6,6 +6,7 @@ import { esc, explainError } from './utils.js';
 import { buckets } from './stats.js';
 import { sweepExpired, remindExpiring } from './badge-expiry.js';
 import { sweepRestrictions } from './account-actions.js';
+import { sweepBoosts } from './boosts.js';
 
 const main = document.getElementById('main');
 const ACTIONS = { verification_approved: 'a approuvé un badge', verification_rejected: 'a refusé un badge', verification_revoked: 'a retiré un badge', user_suspend: 'a suspendu un compte', user_unsuspend: 'a réactivé un compte', user_verify: 'a accordé un badge', user_unverify: 'a retiré un badge', property_hide: 'a masqué une annonce', property_show: 'a réactivé une annonce', property_delete: 'a supprimé une annonce', review_delete: 'a supprimé un avis', report_resolved: 'a résolu un signalement', report_dismissed: 'a rejeté un signalement', report_reviewing: 'a pris un signalement en charge', settings_update: 'a modifié les paramètres', admin_add: 'a ajouté un membre', admin_role: 'a changé un rôle', admin_remove: 'a retiré un membre' };
@@ -18,16 +19,17 @@ const card = (ic, label, val, href, alert = false) => `<a class="card adm-card $
   const { m, db, rank } = ctx;
   try {
     const q = (col, ...f) => count(ctx, col, ...f).catch(() => 0);
-    const [users, agences, verified, suspended, props, hidden, reviews, reportsOpen, pending, examOpen] = await Promise.all([
+    const [users, agences, verified, suspended, props, hidden, reviews, reportsOpen, pending, examOpen, boostsPending] = await Promise.all([
       q('users'), q('users', ['type', '==', 'agence']), q('users', ['verified', '==', true]), q('users', ['suspended', '==', true]),
       q('properties'), q('properties', ['status', '==', 'hidden']), q('reviews'), q('reports', ['status', '==', 'open']),
       rank >= 2 ? q('verificationRequests', ['status', '==', 'pending']) : Promise.resolve(0),
-      rank >= 2 ? q('moderation', ['status', 'in', ['restricted', 'suspended']]) : Promise.resolve(0)
+      rank >= 2 ? q('moderation', ['status', 'in', ['restricted', 'suspended']]) : Promise.resolve(0),
+      rank >= 2 ? q('boosts', ['status', '==', 'pending']) : Promise.resolve(0)
     ]);
     // Badges : fin automatique des badges expirés et rappels (7 jours avant la fin) à chaque ouverture de l'administration
     let swept = 0; let soon = [];
     let liftedRestr = 0;
-    if (rank >= 2) { try { swept = await sweepExpired(ctx); soon = await remindExpiring(ctx); } catch (e) { console.error('Balayage des badges', e); } try { liftedRestr = await sweepRestrictions(ctx); } catch (e) { console.error('Balayage des restrictions', e); } }
+    if (rank >= 2) { try { swept = await sweepExpired(ctx); soon = await remindExpiring(ctx); } catch (e) { console.error('Balayage des badges', e); } try { liftedRestr = await sweepRestrictions(ctx); } catch (e) { console.error('Balayage des restrictions', e); } try { await sweepBoosts(ctx); } catch (e) { console.error('Balayage des boosts', e); } }
     // 14 derniers jours : nouveaux comptes et nouvelles annonces
     const to = new Date(); const from = new Date(to.getTime() - 14 * 86400000);
     const bk = buckets(from, to, 14);
@@ -51,6 +53,7 @@ const card = (ic, label, val, href, alert = false) => `<a class="card adm-card $
       <section class="adm-grid">
         ${card('flag', 'Signalements ouverts', reportsOpen, 'admin-reports.html', true)}
         ${rank >= 2 ? card('shield', 'Examens en cours', examOpen, 'admin-examinations.html', true) : ''}
+        ${rank >= 2 ? card('trending', 'Boosts à valider', boostsPending, 'admin-boosts.html', true) : ''}
         ${rank >= 2 ? card('badge', 'Vérifications en attente', pending, 'admin-verifications.html', true) : ''}
         ${card('building', 'Annonces masquées', hidden, 'admin-moderation.html')}
         ${rank >= 2 ? card('lock', 'Comptes suspendus', suspended, 'admin-users.html') : ''}

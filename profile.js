@@ -328,6 +328,7 @@ function askBlock() {
 async function showMenu() {
   const url = profileUrl(state.id);
   const items = [];
+  if (state.own) items.push({ icon: 'trending', label: 'Booster mon profil', onClick: () => { location.href = 'boost.html?type=profile'; } });
   if (!state.own) {
     items.push({ icon: 'message', label: 'Message', onClick: openChat });
     items.push({ icon: 'flag', label: 'Signaler le profil', danger: true, onClick: () => openReport({ targetType: 'profile', targetId: state.id, targetUserId: state.id }) });

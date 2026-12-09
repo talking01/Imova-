@@ -4,8 +4,9 @@
 import { firestore } from './firebase.js';
 import { statusOf, setCurrent, fmtWhen } from './account-status.js';
 
-const EXEMPT = ['examination.html', 'login.html', 'register.html', 'welcome.html', 'policy.html', 'reset.html', '404.html'];
+const EXEMPT = ['examination.html', 'login.html', 'register.html', 'welcome.html', 'policy.html', 'reset.html', '404.html', 'offline.html'];
 const page = () => location.pathname.split('/').pop() || 'index.html';
+const isExempt = () => EXEMPT.includes(page()) || page().startsWith('legal-');
 const ms = (t) => (t && t.toDate ? t.toDate().getTime() : t ? new Date(t).getTime() : 0);
 
 export async function readStatus(uid) {
@@ -39,7 +40,7 @@ export async function guardAccount(user) {
   const u = await readStatus(user.uid);
   const st = statusOf(u);
   setCurrent(st);
-  if ((st.state === 'suspended' || st.state === 'deleted') && !EXEMPT.includes(page())) { location.replace('examination.html'); return st; }
+  if ((st.state === 'suspended' || st.state === 'deleted') && !isExempt()) { location.replace('examination.html'); return st; }
   if (st.state === 'restricted') banner(st);
   return st;
 }

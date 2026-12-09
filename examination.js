@@ -71,7 +71,7 @@ function render() {
     actions += '<a class="btn btn-primary btn-block" href="index.html">Retourner sur Imova</a>';
   }
   main.innerHTML = `<div class="wiz-top">${brand}</div>${card}${timeline()}
-    <a class="muted" style="text-align:center" href="policy.html#confidentialite" target="_blank" rel="noopener">Lire nos politiques de confidentialité et d'utilisation</a>
+    <a class="muted" style="text-align:center" href="legal-confidentialite.html" target="_blank" rel="noopener">Lire nos politiques de confidentialité et d'utilisation</a>
     <div class="wiz-actions">${actions}</div>`;
   hydrateIcons(main);
   const r = document.getElementById('refreshBtn'); if (r) r.onclick = () => { forgetStatus(me.uid); location.reload(); };
