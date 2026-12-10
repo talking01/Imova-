@@ -4,7 +4,7 @@ import { getTheme, toggleTheme, toast, esc } from './utils.js';
 import { pageHeader, bindBack } from './components.js';
 import { isReady, notReadyMessage } from './pages.js';
 import { whenReady, getUser, logout, switchAccount } from './auth.js';
-import { listAccounts, saveAccount } from './accounts.js';
+import { sortedAccounts, saveAccount } from './accounts.js';
 import { verifiedMark } from './components.js';
 import { activeSlot, isConfigured } from './firebase.js';
 import { openModal } from './modal.js';
@@ -81,7 +81,7 @@ function renderList(user) {
 }
 
 function renderAccounts(user) {
-  const list = listAccounts();
+  const list = sortedAccounts(); // compte connecté en premier, chaque compte une seule fois
   const active = activeSlot();
   const rows = list.map((a) => `
     <button class="row account" data-slot="${esc(a.slot)}">
@@ -106,8 +106,23 @@ function renderAccounts(user) {
 }
 
 // Après affichage : état du badge (Vérifié / En attente) et ligne « Administration » pour l'équipe
+// Actualise le nom, la photo et le type de CHAQUE compte enregistré depuis son profil public (le menu affichait l'ancien nom)
+async function refreshAccounts(user) {
+  const list = sortedAccounts().filter((a) => a.uid);
+  let changed = false;
+  await Promise.all(list.map(async (a) => {
+    try {
+      const u = await getUserDoc(a.uid);
+      if (!u || !u.name) return;
+      if (u.name !== a.name || (u.photoUrl || '') !== (a.photoUrl || '') || u.type !== a.type || !!u.verified !== !!a.verified) { saveAccount({ slot: a.slot, name: u.name, photoUrl: u.photoUrl || '', type: u.type, verified: !!u.verified }); changed = true; }
+    } catch (e) { /* hors ligne : on garde l'ancien */ }
+  }));
+  if (changed) renderAccounts(user);
+}
+
 async function enrich(user) {
   if (!user) return;
+  refreshAccounts(user);
   try {
     const [u, req] = await Promise.all([getUserDoc(user.uid), getMyRequest(user.uid).catch(() => null)]);
     saveAccount({ slot: activeSlot(), verified: !!(u && u.verified) });

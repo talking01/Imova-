@@ -12,10 +12,11 @@ import { pageHeader, bindBack, emptyState, skeletonCard } from './components.js'
 import { icon, hydrateIcons } from './icons.js';
 import { optimized } from './viewer.js';
 import { setFieldError, setFormError } from './validation.js';
-import { esc, clean, toast, param, explainError, overlayRoot, flash } from './utils.js';
+import { esc, clean, toast, param, explainError, overlayRoot, flash, offlineNotice } from './utils.js';
 import { isConfigured } from './firebase.js';
 import { getSettings } from './verification.js';
 import { readStatus } from './account-guard.js';
+import { cropImage } from './cropper.js';
 import { statusOf, setCurrent, blockedMessage } from './account-status.js';
 
 const MAX_IMAGES = 15;
@@ -44,10 +45,14 @@ async function addImages() {
   if (!files.length) return;
   let skipped = 0;
   let bad = '';
-  for (const f of files) {
+  for (let n = 0; n < files.length; n++) {
+    let f = files[n];
     if (state.images.length >= MAX_IMAGES) { skipped++; continue; }
     const err = checkImageFile(f);
     if (err) { bad = err; continue; }
+    // recadrage facultatif de chaque photo (format Original, 4:3, 1:1, 16:9)
+    f = await cropImage(f, { title: 'Recadrer la photo', aspects: [['Original', 0], ['4:3', 4 / 3], ['1:1', 1], ['16:9', 16 / 9]], skipLabel: 'Utiliser la photo telle quelle', counter: files.length > 1 ? `Photo ${n + 1} sur ${files.length}` : '' });
+    if (!f) continue;
     state.images.push({ key: ++seq, file: f, preview: URL.createObjectURL(f) });
   }
   if (skipped) toast(`Maximum ${MAX_IMAGES} photos : ${skipped} photo${skipped > 1 ? 's' : ''} ignorée${skipped > 1 ? 's' : ''}.`);
@@ -252,6 +257,7 @@ function showProgress(text) {
 }
 
 async function publish() {
+  if (!navigator.onLine) { offlineNotice('Pour publier une annonce, connectez-vous à Internet.'); return; }
   if (state.busy) return;
   setFormError('');
   const needsUpload = state.images.some((i) => i.file) || (state.video && state.video.file);

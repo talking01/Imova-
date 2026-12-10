@@ -24,7 +24,9 @@ export function whenReady() {
             current = u ? { uid: u.uid, email: u.email || '', name: u.displayName || '', photoUrl: u.photoURL || '' } : null;
             settled = true;
             if (current && getAccount(activeSlot())) {
-              saveAccount({ slot: activeSlot(), uid: current.uid, email: current.email, name: current.name, photoUrl: current.photoUrl });
+              // le nom et la photo déjà enregistrés (actualisés depuis le profil) ne sont pas écrasés par d'anciennes valeurs
+              const ex = getAccount(activeSlot());
+              saveAccount({ slot: activeSlot(), uid: current.uid, email: current.email, ...(ex && ex.name ? {} : { name: current.name }), ...(ex && ex.photoUrl ? {} : { photoUrl: current.photoUrl }) });
             }
             listeners.forEach((cb) => cb(current));
             if (first) {

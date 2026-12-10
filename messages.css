@@ -129,3 +129,11 @@ body.chat-page { height: 100dvh; overflow: hidden; }
 body.chat-page { position: fixed; inset: 0; overflow: hidden; height: auto; }
 .chat { position: fixed; top: 0; left: 50%; transform: translateX(-50%); width: min(100%, var(--page-max)); height: var(--chat-h, 100dvh); margin: 0; }
 .composer { padding-bottom: calc(10px + max(env(safe-area-inset-bottom), 0px)); }
+
+
+/* ───────── En-tête de la messagerie : barre fixe (logo, notifications, paramètres) + recherche collée dessous ───────── */
+.msg-head { position: sticky; top: 0; z-index: 60; padding: 6px 8px 8px; background: var(--bg); }
+.msg-head .topbar { margin: 0; }
+.msg-search { display: flex; align-items: center; gap: 10px; margin: 8px 4px 0; padding: 0 14px; height: 44px; border-radius: 999px; background: var(--surface-2); color: var(--text-muted); }
+.msg-search input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font: inherit; color: var(--text); height: 100%; }
+.tick.pending { color: var(--text-muted); opacity: .8; }

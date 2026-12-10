@@ -8,6 +8,7 @@ import { isReady, guardLinks } from './pages.js';
 const TABS = [
   { key: 'home', href: 'index.html', icon: 'home', label: 'Accueil' },
   { key: 'messages', href: 'messages.html', icon: 'message', label: 'Messages' },
+  { key: 'publish', href: 'publish.html', icon: 'plus', label: 'Publier', special: true },
   { key: 'profile', href: 'profile.html', icon: 'user', label: 'Profil' }
 ];
 
@@ -56,7 +57,7 @@ export function renderBottomNav(active) {
   nav.className = 'bottomnav';
   nav.setAttribute('aria-label', 'Navigation principale');
   nav.innerHTML = TABS.map((t) => `
-    <a href="${t.href}" ${t.key === active ? 'aria-current="page"' : ''}>
+    <a href="${t.href}" ${t.key === active ? 'aria-current="page"' : ''} ${t.special ? 'class="bn-publish"' : ''}>
       <span class="bn-ic">${icon(t.icon, 24)}<span class="badge" data-badge="${t.key}" hidden></span></span>
       <span class="bn-label">${t.label}</span>
     </a>`).join('');

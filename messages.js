@@ -20,13 +20,19 @@ const main = document.getElementById('main');
 const MAX_PINNED = 5;
 let me = null, convs = [], authors = new Map(), blocked = new Set(), query = '', fromCache = false, loaded = false, typingTimer = null;
 
-document.getElementById('pageHeader').innerHTML = pageHeader('Messages', `<button class="icon-btn" id="settingsBtn" aria-label="Réglages des messages">${icon('sliders')}</button>`);
-bindBack();
-
-main.innerHTML = `
-  <div class="net-note" id="netNote" hidden>${icon('info', 18)}<span>Hors connexion : vous voyez les conversations enregistrées sur l'appareil.</span></div>
-  <label class="sticky-search glass">${icon('search', 20)}<input id="q" type="search" placeholder="Rechercher une conversation" autocomplete="off" aria-label="Rechercher une conversation"></label>
-  <div id="list" class="conv-list" aria-live="polite"></div>`;
+// En-tête fixe comme sur l'accueil (logo, notifications, paramètres) avec la recherche collée dessous, comme sur WhatsApp
+document.getElementById('pageHeader').innerHTML = `
+  <header class="msg-head">
+    <div class="topbar glass">
+      <a class="brand" href="index.html" aria-label="Imova, accueil"><img src="logo.svg" width="32" height="32" alt=""><span>Imova</span></a>
+      <div class="topbar-actions">
+        <a class="icon-btn" href="notifications.html" aria-label="Notifications">${icon('bell')}<span class="badge" data-badge="notifications" hidden></span></a>
+        <button class="icon-btn" id="settingsBtn" aria-label="Paramètres de la messagerie">${icon('gear')}</button>
+      </div>
+    </div>
+    <label class="msg-search">${icon('search', 20)}<input id="q" type="search" placeholder="Rechercher une conversation" autocomplete="off" aria-label="Rechercher une conversation"></label>
+  </header>`;
+main.innerHTML = `<div id="list" class="conv-list" aria-live="polite"></div>`;
 const listEl = document.getElementById('list');
 const input = document.getElementById('q');
 
@@ -63,7 +69,8 @@ function rowHtml(c) {
   const unread = (c.unread || {})[me.uid] || 0;
   const lm = c.lastMessage || {};
   const readByOther = isMine(c) && millis((c.lastRead || {})[other]) >= millis(lm.at) && millis(lm.at) > 0;
-  const tick = isMine(c) && lm.type && lm.type !== 'deleted' ? `<span class="tick ${readByOther ? 'read' : ''}" title="${readByOther ? 'Lu' : 'Envoyé'}">${icon(readByOther ? 'checks' : 'check', 16)}</span>` : '';
+  // message pas encore parti : horloge (et non ✓) tant que le serveur n'a pas confirmé
+  const tick = isMine(c) && c._pending && lm.type ? `<span class="tick pending" title="En attente d'envoi">${icon('clock', 15)}</span>` : (isMine(c) && lm.type && lm.type !== 'deleted' ? `<span class="tick ${readByOther ? 'read' : ''}" title="${readByOther ? 'Lu' : 'Envoyé'}">${icon(readByOther ? 'checks' : 'check', 16)}</span>` : '');
   const t = lastAt(c);
   return `
     <div class="conv ${unread ? 'unread' : ''}" data-id="${esc(c.id)}">
@@ -89,7 +96,6 @@ function rowHtml(c) {
 
 function render() {
   if (!loaded) { listEl.innerHTML = skeleton(); return; }
-  document.getElementById('netNote').hidden = navigator.onLine; // seulement quand on est réellement hors ligne
   let list = visibleConvs();
   const q = normalizeText(query.trim());
   if (q) {
@@ -245,7 +251,3 @@ async function boot() {
   }
 }
 boot();
-
-// le bandeau apparaît et disparaît tout seul selon la connexion
-window.addEventListener('online', () => { const n = document.getElementById('netNote'); if (n) n.hidden = true; });
-window.addEventListener('offline', () => { const n = document.getElementById('netNote'); if (n) n.hidden = false; });

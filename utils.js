@@ -144,7 +144,24 @@ export function lastSeenLabel(date) {
 export const mmss = (s) => `${Math.floor(s / 60)}:${pad(Math.round(s % 60))}`;
 
 // À appeler avant une action réservée aux comptes actifs : « publier », « aimer une annonce »... Retourne false (avec un message) si le compte est restreint ou suspendu
+// Petit bandeau en haut de l'écran, animé, qui disparaît tout seul (ex. action impossible sans connexion)
+let netTimer = null;
+export function offlineNotice(text = 'Cette action nécessite une connexion Internet.', title = 'Vous êtes hors ligne', kind = 'off') {
+  let el = document.getElementById('netToast');
+  if (!el) { el = document.createElement('div'); el.id = 'netToast'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
+  const wifi = kind === 'ok'
+    ? '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.2" r="1" fill="currentColor"/></svg>'
+    : '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M8.5 16a5 5 0 0 1 5.4-1.1M5 12.5a10 10 0 0 1 3.2-2M10.7 5.1A15 15 0 0 1 22 9M16.7 11.3A10 10 0 0 1 19 12.5"/><circle cx="12" cy="19.2" r="1" fill="currentColor"/></svg>';
+  el.className = 'net-toast ' + kind;
+  el.innerHTML = `<span class="nt-ic">${wifi}</span><span class="nt-tx"><b>${title}</b><small>${text}</small></span>`;
+  void el.offsetWidth;
+  el.classList.add('show');
+  clearTimeout(netTimer);
+  netTimer = setTimeout(() => el.classList.remove('show'), kind === 'ok' ? 2200 : 3400);
+}
+
 export function guardAction(action) {
+  if (!navigator.onLine) { offlineNotice(`Pour ${action}, connectez-vous à Internet.`); return false; }
   const m = blockedMessage(action);
   if (!m) return true;
   toast(m);

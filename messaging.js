@@ -28,7 +28,8 @@ const dataOf = (d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }
 export async function watchConversations(me, onData, onError) {
   const { m, db } = await need();
   const q = m.query(m.collection(db, 'conversations'), m.where('members', 'array-contains', me), m.limit(50));
-  return m.onSnapshot(q, (snap) => onData(snap.docs.map(dataOf), { fromCache: snap.metadata.fromCache }), onError);
+  // includeMetadataChanges : l'état « en attente d'envoi » se met à jour dès que le serveur confirme
+  return m.onSnapshot(q, { includeMetadataChanges: true }, (snap) => onData(snap.docs.map((x) => ({ ...dataOf(x), _pending: x.metadata.hasPendingWrites })), { fromCache: snap.metadata.fromCache }), onError);
 }
 
 export async function watchConversation(cid, onData, onError) {

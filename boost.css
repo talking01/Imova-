@@ -81,13 +81,6 @@
 .ad-card .bot { padding: 10px 12px; display: grid; gap: 2px; } .ad-card .bot small { color: var(--text-muted); }
 .ad-card .cta { margin: 0 12px 12px; padding: 10px; border-radius: 999px; background: var(--primary); color: #fff; text-align: center; font-weight: 700; font-size: .9rem; }
 
-/* étiquette « Sponsorisé » (fil, suggestions) */
-.sponsored-bar { display: flex; align-items: center; gap: 8px; padding: 8px 14px 0; font-size: .75rem; font-weight: 700; color: var(--text-muted); }
-.sponsored-bar .tag { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; background: rgba(212, 162, 76, .18); color: #a8741d; font-weight: 800; letter-spacing: .03em; }
-.sponsored-bar a { margin-left: auto; color: var(--text-muted); text-decoration: underline; cursor: pointer; font-weight: 600; }
-.suggest-card.sponsored { position: relative; border: 1.5px solid rgba(212, 162, 76, .55); }
-.suggest-card .sp-tag { position: absolute; top: 8px; right: 8px; font-size: .62rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: rgba(212, 162, 76, .2); color: #a8741d; text-transform: uppercase; }
-
 /* mes boosts */
 .bx-list { display: grid; gap: 12px; }
 .bx-item { display: grid; gap: 10px; padding: 14px; border-radius: 18px; }
@@ -113,3 +106,4 @@
 .bpill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: .74rem; font-weight: 800; background: var(--surface-2); color: var(--text-muted); white-space: nowrap; }
 .bpill.ok { background: rgba(30, 158, 106, .15); color: #1e9e6a; } .bpill.warn { background: rgba(212, 162, 76, .2); color: #a8741d; }
 .bpill.bad { background: rgba(214, 69, 69, .14); color: #d64545; } .bpill.info { background: rgba(24, 119, 242, .14); color: #1877F2; }
+

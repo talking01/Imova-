@@ -50,7 +50,7 @@ export async function fetchProperties({ after = null, size = 8 } = {}) {
   parts.push(m.limit(size));
   const { snap, fromCache } = await runQuery(m, m.query(...parts));
   return {
-    items: mapDocs(snap),
+    items: await dropHidden(mapDocs(snap)),
     cursor: snap.docs[snap.docs.length - 1] || after,
     done: snap.size < size,
     configured: true,
@@ -68,6 +68,10 @@ export async function getProperty(id, { includeHidden = false } = {}) {
   const p = normalizeProperty({ id: snap.id, ...snap.data() });
   if (hiddenAuthors().has(p.authorId) && !includeHidden) return null;
   if (p.dealHidden && !includeHidden && viewerId() !== p.authorId) return null; // annonce archivée par son auteur
+  if (!includeHidden && p.status !== 'hidden' && !isStaffViewer() && viewerId() !== p.authorId) {
+    const a = (await loadAuthors([p.authorId])).get(p.authorId); // compte supprimé, suspendu ou bloqué : l'annonce disparaît partout
+    if (a && a.hidden) return null;
+  }
   return !includeHidden && p.status === 'hidden' ? null : p;
 }
 
@@ -126,7 +130,8 @@ export async function fetchPinned(authorId, { includeHidden = false } = {}) {
   const snap = await m.getDocs(m.query(
     m.collection(db, 'properties'), m.where('authorId', '==', authorId), m.where('pinned', '==', true), m.limit(10)
   ));
-  return snap.docs.map((d) => normalizeProperty({ id: d.id, ...d.data() })).filter((p) => includeHidden || p.status !== 'hidden');
+  const list = snap.docs.map((d) => normalizeProperty({ id: d.id, ...d.data() })).filter((p) => includeHidden || p.status !== 'hidden');
+  return includeHidden ? list : dropHidden(list);
 }
 
 // Publications d'un auteur, les plus récentes d'abord (demande l'index « authorId + createdAt », voir GUIDE-FIREBASE.md)
@@ -140,7 +145,7 @@ export async function fetchByAuthor(authorId, { after = null, size = 8, includeH
   parts.push(m.limit(size));
   const { snap, fromCache } = await runQuery(m, m.query(...parts));
   return {
-    items: mapDocs(snap, includeHidden),
+    items: includeHidden ? mapDocs(snap, includeHidden) : await dropHidden(mapDocs(snap)),
     cursor: snap.docs[snap.docs.length - 1] || after,
     done: snap.size < size,
     fromCache
@@ -204,7 +209,7 @@ export async function fetchByTokens(tokens, size = 30) {
   if (!list.length) return [];
   const { m, db } = await need();
   const { snap } = await runQuery(m, m.query(m.collection(db, 'properties'), m.where('tokens', 'array-contains-any', list), m.limit(size)));
-  return mapDocs(snap);
+  return dropHidden(mapDocs(snap));
 }
 
 // Dernières annonces de plusieurs auteurs (jusqu'à 10) — utilise l'index « authorId + createdAt »
@@ -214,7 +219,7 @@ export async function fetchFromAuthors(authorIds, size = 20) {
   if (!list.length) return [];
   const { m, db } = await need();
   const { snap } = await runQuery(m, m.query(m.collection(db, 'properties'), m.where('authorId', 'in', list), m.orderBy('createdAt', 'desc'), m.limit(size)));
-  return mapDocs(snap);
+  return dropHidden(mapDocs(snap));
 }
 
 // Annonces par identifiants (favoris)
@@ -227,5 +232,13 @@ export async function fetchByIds(ids) {
       return s.exists() && s.data().status !== 'hidden' && !hiddenAuthors().has(s.data().authorId) && (!s.data().dealHidden || viewerId() === s.data().authorId) ? normalizeProperty({ id: s.id, ...s.data() }) : null;
     } catch (e) { return null; }
   }));
-  return out.filter(Boolean);
+  return dropHidden(out.filter(Boolean));
+}
+
+
+// Retire les annonces dont l'auteur est supprimé, suspendu ou bloqué (sauf pour l'équipe d'administration) : elles ne doivent apparaître nulle part
+async function dropHidden(items) {
+  if (!items.length || isStaffViewer()) return items;
+  const authors = await loadAuthors([...new Set(items.map((p) => p.authorId))]);
+  return items.filter((p) => !((authors.get(p.authorId) || {}).hidden));
 }

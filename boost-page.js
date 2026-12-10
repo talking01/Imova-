@@ -13,7 +13,7 @@ import { statusOf, setCurrent, blockedMessage } from './account-status.js';
 import { isConfigured } from './firebase.js';
 import { pageHeader, bindBack, emptyState, skeletonCard } from './components.js';
 import { icon, hydrateIcons } from './icons.js';
-import { esc, toast, explainError, param } from './utils.js';
+import { esc, toast, explainError, param, offlineNotice } from './utils.js';
 import { openModal } from './modal.js';
 import { optimized } from './viewer.js';
 
@@ -123,6 +123,7 @@ function fail(text, focusSel) {
 
 async function submit() {
   if (busy) return;
+  if (!navigator.onLine) { offlineNotice('Pour envoyer une demande de boost, connectez-vous à Internet.'); return; }
   document.getElementById('bxErr').hidden = true;
   const p = price();
   if (S.targetType === 'property' && !S.targetId) return fail('Choisissez l\'annonce à booster.', '#tprops');

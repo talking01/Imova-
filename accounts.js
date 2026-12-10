@@ -5,11 +5,24 @@ import { SLOT_KEY } from './firebase.js';
 
 const KEY = 'imova-accounts';
 
+const idOf = (a) => String(a.uid || (a.email || '').toLowerCase() || a.slot);
+
+// Un compte n'apparaît qu'UNE fois, même s'il a été reconnecté plusieurs fois (on garde celui de la session active, sinon le plus récent)
 export function listAccounts() {
-  try {
-    const list = JSON.parse(localStorage.getItem(KEY) || '[]');
-    return Array.isArray(list) ? list : [];
-  } catch (e) { return []; }
+  let list = [];
+  try { const l = JSON.parse(localStorage.getItem(KEY) || '[]'); list = Array.isArray(l) ? l : []; } catch (e) { return []; }
+  let active = '';
+  try { active = localStorage.getItem(SLOT_KEY) || ''; } catch (e) { /* ignoré */ }
+  const best = new Map();
+  list.forEach((a) => { const k = idOf(a); const cur = best.get(k); if (!cur || a.slot === active || (cur.slot !== active)) best.set(k, a); });
+  return list.filter((a) => best.get(idOf(a)) === a);
+}
+
+// Liste pour l'affichage : le compte actuellement connecté toujours en premier
+export function sortedAccounts() {
+  let active = '';
+  try { active = localStorage.getItem(SLOT_KEY) || ''; } catch (e) { /* ignoré */ }
+  return listAccounts().sort((x, y) => (y.slot === active) - (x.slot === active));
 }
 
 function write(list) {
@@ -22,7 +35,9 @@ export function saveAccount(acc) {
   const i = list.findIndex((a) => a.slot === acc.slot);
   const merged = { ...(i >= 0 ? list[i] : {}), ...Object.fromEntries(Object.entries(acc).filter(([, v]) => v !== undefined && v !== '')) };
   if (i >= 0) list[i] = merged; else list.push(merged);
-  write(list);
+  // les doublons du même compte (reconnexions) sont supprimés : on garde l'exemplaire qu'on vient d'enregistrer
+  const k = idOf(merged);
+  write(list.filter((x) => x === merged || idOf(x) !== k));
 }
 
 export function getAccount(slot) {

@@ -1,5 +1,5 @@
 // Imova — postcard.js : la carte d'une annonce (comme sur ton croquis de l'accueil)
-import { trackBoost, hideBoost, whyHtml } from './boosts.js';
+import { trackBoost, hideBoost, whyHtml, activeBoosts } from './boosts.js';
 import { openDealModal, dealRibbonHtml, dealTagsHtml, dealLabel } from './deals.js';
 import { icon } from './icons.js';
 import { openSheet, openModal } from './modal.js';
@@ -181,7 +181,6 @@ export function createPostCard(property, author = {}, opts = {}) {
     const own = !!me && me.uid === property.authorId;
     const items = [];
     if (opts.sponsored) {
-      items.push({ icon: 'info', label: 'Pourquoi je vois cette annonce ?', onClick: () => showWhy(opts.sponsored) });
       items.push({ icon: 'eyeOff', label: 'Masquer cette publicité', onClick: () => { hideBoost(opts.sponsored.id); el.remove(); toast('Publicité masquée'); } });
     }
     if (own) {
@@ -231,7 +230,8 @@ export function createPostCard(property, author = {}, opts = {}) {
     }
   });
   // Annonce sponsorisée (boost) : étiquette, mesure d'affichage et de clic
-  if (opts.sponsored) setupSponsored(el, opts.sponsored);
+  if (opts.sponsored) setupSponsored(el, opts.sponsored, property);
+  else if (!preview && getUser() && getUser().uid === property.authorId) markOwnBoost(el, property);
   return el;
 }
 
@@ -240,10 +240,15 @@ export function createPostCard(property, author = {}, opts = {}) {
 function showWhy(b) {
   openModal({ title: 'Pourquoi je vois cette annonce ?', html: whyHtml(b), actions: [{ label: 'Fermer', primary: true }] });
 }
-function setupSponsored(el, b) {
+function setupSponsored(el, b, property) {
   el.classList.add('sponsored');
-  el.insertAdjacentHTML('afterbegin', `<div class="sponsored-bar"><span class="tag">Sponsorisé</span><a data-why role="button" tabindex="0">Pourquoi cette pub ?</a></div>`);
-  el.querySelector('[data-why]').addEventListener('click', () => showWhy(b));
+  // « Sponsorisé » à la place de la date, avec un petit « ? » qui explique la publicité (comme sur Facebook)
+  const small = el.querySelector('.post-author-text small');
+  if (small) {
+    const dateLen = esc(timeAgo(property.createdAt)).length;
+    small.innerHTML = `<span class="sponsored-label">Sponsorisé</span><button type="button" class="why-btn" data-why aria-label="Pourquoi je vois cette publicité ?">?</button>` + small.innerHTML.slice(dateLen);
+    small.querySelector('[data-why]').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); showWhy(b); });
+  }
   // affichage compté quand au moins la moitié de la carte reste visible 1 seconde
   if ('IntersectionObserver' in window) {
     let timer = null;
@@ -255,4 +260,16 @@ function setupSponsored(el, b) {
     io.observe(el);
   }
   el.addEventListener('click', (e) => { if (e.target.closest('a[href]:not([data-why]), [data-act="chat"], [data-act="discuss"]')) trackBoost(b, 'click'); });
+}
+
+// L'auteur d'une annonce actuellement sponsorisée voit « En cours de sponsorisation » à la place de la date ; à la fin, plus aucune mention
+async function markOwnBoost(el, property) {
+  try {
+    const list = await activeBoosts();
+    const b = list.find((x) => x.targetType === 'property' && x.targetId === property.id && x.ownerId === property.authorId);
+    const small = el.querySelector('.post-author-text small');
+    if (!b || !small || small.querySelector('.sponsored-label')) return;
+    const dateLen = esc(timeAgo(property.createdAt)).length;
+    small.innerHTML = `<span class="sponsored-label own">En cours de sponsorisation</span>` + small.innerHTML.slice(dateLen);
+  } catch (e) { /* facultatif */ }
 }

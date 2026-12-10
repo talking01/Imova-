@@ -11,6 +11,7 @@ import { uploadImage, checkImageFile, cloudinaryReady } from './cloudinary.js';
 import { sanitizeRich, openRichEditor } from './richtext.js';
 import { openModal, openSheet } from './modal.js';
 import { openQrCard } from './qr-card.js';
+import { cropImage } from './cropper.js';
 import { ready as visReady, isStaffViewer, isBlockedEither } from './visibility.js';
 import { isHiddenAccount } from './account-status.js';
 import { openViewer, optimized } from './viewer.js';
@@ -116,10 +117,15 @@ function pickImage() {
 
 async function changeImage(kind) {
   if (!cloudinaryReady) { toast("Cloudinary n'est pas encore configuré (voir GUIDE-FIREBASE.md, partie Cloudinary)."); return; }
-  const file = await pickImage();
-  if (!file) return;
-  const problem = checkImageFile(file);
+  const picked = await pickImage();
+  if (!picked) return;
+  const problem = checkImageFile(picked);
   if (problem) { toast(problem); return; }
+  // recadrage avant l'envoi
+  const file = await cropImage(picked, kind === 'cover'
+    ? { title: 'Recadrer la couverture', aspects: [['16:9', 16 / 9], ['3:1', 3], ['4:3', 4 / 3]], maxOut: 1600 }
+    : { title: 'Recadrer la photo de profil', aspects: [['1:1', 1]], circle: true, maxOut: 800 });
+  if (!file) return;
   toast('Envoi de la photo...');
   try {
     const { url } = await uploadImage(file, { maxSide: kind === 'cover' ? 1600 : 512 });

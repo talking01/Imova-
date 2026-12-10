@@ -15,12 +15,13 @@ import { openSheet, openModal } from './modal.js';
 import { openViewer, optimized } from './viewer.js';
 import { openReport } from './reports.js';
 import { icon, hydrateIcons } from './icons.js';
-import { esc, clean, toast, clock, dayLabel, lastSeenLabel, mmss, param, explainError, guardAction } from './utils.js';
+import { esc, clean, toast, clock, dayLabel, lastSeenLabel, mmss, param, explainError, guardAction, offlineNotice } from './utils.js';
 import { isConfigured } from './firebase.js';
 import { SUPPORT_UID } from './app-config.js';
 import { getPrefs } from './settings.js';
 import { isFollowing } from './follows.js';
 import { initBadges } from './badges.js';
+import { cropImage } from './cropper.js';
 import { kvGet, kvSet, cachedUid, outboxPut, outboxAll, outboxDel } from './local-store.js';
 import { ready as visReady, isStaffViewer, isBlockedEither } from './visibility.js';
 import { isHiddenAccount } from './account-status.js';
@@ -118,6 +119,7 @@ function visible(m) {
 function allMessages() {
   const map = new Map(S.older);
   S.live.forEach((m, id) => map.set(id, m));
+  (S.outbox || []).forEach((o) => map.set(o.id, o)); // photos, vocaux et documents écrits hors ligne : affichés avec l'horloge « en attente »
   return [...map.values()].filter(visible).sort((a, b) => ts(a) - ts(b) || (a.id < b.id ? -1 : 1));
 }
 
@@ -242,12 +244,21 @@ function maybeMarkRead() {
   }
 }
 
+// Écoute des messages. Juste après la création d'une conversation, le serveur peut refuser l'écoute une seconde (la conversation n'existe pas encore chez lui) :
+// on réessaie en silence au lieu d'afficher « Vous n'êtes pas autorisé » et de laisser le message en attente.
+function startMessages(attempt) {
+  watchMessages(S.cid, onMessages, (e) => {
+    if (e && e.code === 'permission-denied' && attempt < 8) { setTimeout(() => startMessages(attempt + 1), 600 + attempt * 500); return; }
+    console.error(e); toast(explainError(e));
+  });
+}
+
 function onConv(conv) {
   const wasNull = !S.conv;
   S.conv = conv;
   if (conv && !S.msgWatch) {
     S.msgWatch = true;
-    watchMessages(S.cid, onMessages, (e) => { console.error(e); toast(explainError(e)); });
+    startMessages(0);
   }
   if (!conv && S.firstLoad) { S.firstLoad = false; renderMessages(); }
   if (conv) { S.creating = false; renderMessages(); }
@@ -348,7 +359,7 @@ function renderComposer() {
     <div class="blocked-box" id="blockedBox" hidden><span>Vous avez bloqué ce contact.</span><button class="btn btn-ghost" id="unblockBtn">Débloquer</button></div>
     <div class="row" id="normalRow">
       <div class="input-pill">
-        <textarea id="input" rows="1" maxlength="2000" placeholder="Message" enterkeyhint="send" aria-label="Votre message"></textarea>
+        <textarea id="input" rows="1" maxlength="2000" placeholder="Message" enterkeyhint="enter" aria-label="Votre message"></textarea>
         <button class="icon-btn" id="attachBtn" aria-label="Joindre une photo">${icon('paperclip', 22)}</button>
       </div>
       <button class="round-btn" id="actionBtn" aria-label="Enregistrer un message vocal">${icon('mic', 22)}</button>
@@ -364,7 +375,9 @@ function renderComposer() {
   if (saved) { input.value = saved; grow(); }
   input.addEventListener('input', onInput);
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey && matchMedia('(pointer: fine)').matches) { e.preventDefault(); submit(); }
+    // ordinateur : Entrée envoie (Maj+Entrée = nouvelle ligne) ; téléphone et tablette : Entrée = nouvelle ligne, le bouton envoie
+    const desktop = matchMedia('(hover: hover) and (pointer: fine)').matches && !(navigator.maxTouchPoints > 0);
+    if (e.key === 'Enter' && !e.shiftKey && desktop) { e.preventDefault(); submit(); }
   });
   actionBtn.addEventListener('click', () => { if (clean(input.value, 2000)) submit(); else startRec(); });
   $('attachBtn').addEventListener('click', attach);
@@ -391,7 +404,7 @@ function paintComposerState() {
 
 function grow() {
   input.style.height = 'auto';
-  input.style.height = Math.min(120, input.scrollHeight) + 'px';
+  input.style.height = Math.min(150, input.scrollHeight) + 'px';
 }
 
 function updateAction() {
@@ -441,6 +454,7 @@ async function submit() {
   if (S.blocked) { toast('Débloquez ce contact pour lui écrire.'); return; }
   // un compte restreint peut répondre, mais pas ouvrir une nouvelle discussion
   if (!S.conv && !guardAction('ouvrir une nouvelle discussion')) return;
+  if (!navigator.onLine && Date.now() - (S.lastOffNote || 0) > 20000) { S.lastOffNote = Date.now(); offlineNotice('Votre message est en attente : il partira dès que la connexion reviendra.', 'Hors ligne'); }
   input.value = '';
   grow();
   updateAction();
@@ -515,9 +529,16 @@ function pickDocument() {
 }
 
 // Hors ligne : le média est gardé sur l'appareil et envoyé automatiquement au retour de la connexion
+const toPseudo = (it) => ({ id: 'out_' + it.id, outboxId: it.id, _pending: true, _outbox: true, senderId: S.me, type: it.kind === 'doc' ? 'file' : it.kind, text: '', mediaUrl: it.url || (it.url = URL.createObjectURL(it.blob)), fileName: it.name || '', fileSize: it.size || 0, duration: it.duration || 0, createdAt: it.at || Date.now() });
+async function loadOutbox() {
+  try { S.outbox = (await outboxAll()).filter((x) => x.cid === S.cid).map(toPseudo); } catch (e) { S.outbox = S.outbox || []; }
+}
 async function queueOffline(kind, blob, name, size, duration) {
-  await outboxPut({ id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, cid: S.cid, kind, blob, name, size, duration });
-  toast('Hors ligne : ce message sera envoyé dès que la connexion reviendra.');
+  const it = { id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, cid: S.cid, kind, blob, name, size, duration, at: Date.now() };
+  await outboxPut(it);
+  (S.outbox = S.outbox || []).push(toPseudo(it));
+  renderMessages(); scrollToBottom(true);
+  offlineNotice("Votre message est en attente : il partira automatiquement dès que la connexion reviendra.", 'Hors ligne');
 }
 
 async function attachDocument() {
@@ -544,9 +565,13 @@ async function attachPhotos() {
 }
 
 async function sendPhotos(files) {
-  for (const f of files) {
+  for (let n = 0; n < files.length; n++) {
+    let f = files[n];
     const err = checkImageFile(f);
     if (err) { toast(err); continue; }
+    // recadrage avant l'envoi (on peut aussi envoyer sans recadrer)
+    f = await cropImage(f, { title: "Recadrer avant l'envoi", aspects: [['Original', 0], ['1:1', 1], ['4:3', 4 / 3], ['16:9', 16 / 9]], skipLabel: 'Envoyer sans recadrer', counter: files.length > 1 ? `Photo ${n + 1} sur ${files.length}` : '' });
+    if (!f) continue;
     if (!navigator.onLine) { await queueOffline('image', f, f.name, f.size, 0); continue; }
     const up = uploading('Envoi de la photo…');
     try {
@@ -675,7 +700,8 @@ async function flushOutbox() {
       else res = await uploadDocument(it.blob);
       await send({ type: it.kind === 'doc' ? 'file' : it.kind, mediaUrl: res.url, fileName: it.name, fileSize: it.size, duration: it.duration });
       await outboxDel(it.id);
-      toast('Message en attente envoyé');
+      S.outbox = (S.outbox || []).filter((o) => o.outboxId !== it.id);
+      renderMessages();
     } catch (e) { return; }
   }
 }
@@ -693,6 +719,7 @@ async function init() {
       if (c && c.other) {
         S.me = uid0; S.other = o0; S.cid = convId(uid0, o0); S.other_user = c.other; S.fromCache = true;
         S.live = new Map((c.messages || []).map((m) => [m.id, m]));
+        await loadOutbox();
         showUi();
         renderMessages();
       }
@@ -730,6 +757,7 @@ async function init() {
   }
   showUi();
   startPresence(S.me);
+  await loadOutbox(); renderMessages();
   flushOutbox();
   initBadges({ currentCid: S.cid });
   watchUser(other, (u) => { if (u && !S.unavailable) { S.other_user = { ...S.other_user, ...u }; renderStatus(); } }).catch(() => {});
