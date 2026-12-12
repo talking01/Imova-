@@ -1,3 +1,10 @@
 User-agent: *
 Allow: /
 Disallow: /admin
+Disallow: /examination.html
+Disallow: /login.html
+Disallow: /register.html
+Disallow: /privacy.html
+Disallow: /badge.html
+
+Sitemap: https://VOTRE-SITE.netlify.app/sitemap.xml

@@ -3096,6 +3096,266 @@ export const LEGAL = {
      "t": "Écrivez au compte « Support Imova » depuis la messagerie de l'application."
     }
    ]
+  },
+  {
+   "id": "apropos",
+   "n": 10,
+   "file": "about.html",
+   "title": "À propos d'Imova",
+   "short": "Notre mission, nos services et nos engagements.",
+   "icon": "building",
+   "group": "aide",
+   "meta": [],
+   "blocks": [
+    {
+     "k": "p",
+     "t": "Imova est une plateforme immobilière pensée pour la République démocratique du Congo. Elle rassemble en un seul endroit les annonces de location et de vente, les agences et les particuliers, et permet d'échanger directement en toute simplicité."
+    },
+    {
+     "k": "h2",
+     "t": "Notre mission"
+    },
+    {
+     "k": "p",
+     "t": "Rendre la recherche, la publication et la consultation d'annonces immobilières plus simples, plus transparentes et plus sûres."
+    },
+    {
+     "k": "h2",
+     "t": "Ce que propose Imova"
+    },
+    {
+     "k": "li",
+     "t": "des annonces avec photos et vidéo, un fil d'actualité personnalisé et une recherche intelligente ;"
+    },
+    {
+     "k": "li",
+     "t": "des profils d'agences et de particuliers, avec avis, abonnés et badge de vérification ;"
+    },
+    {
+     "k": "li",
+     "t": "une messagerie complète (texte, vocaux, photos, documents) utilisable aussi hors ligne ;"
+    },
+    {
+     "k": "li",
+     "t": "un magazine immobilier : conseils, démarches et actualités ;"
+    },
+    {
+     "k": "li",
+     "t": "des outils pour les annonceurs : statistiques, annonces vendues ou louées, et promotion (boost)."
+    },
+    {
+     "k": "h2",
+     "t": "Nos engagements"
+    },
+    {
+     "k": "li",
+     "t": "la protection de vos données personnelles : votre identité et vos coordonnées restent privées ;"
+    },
+    {
+     "k": "li",
+     "t": "la sécurité : signalements, modération et vérification des comptes ;"
+    },
+    {
+     "k": "li",
+     "t": "la transparence : les publicités sont toujours marquées « Sponsorisé » ;"
+    },
+    {
+     "k": "li",
+     "t": "l'écoute : une équipe joignable depuis la messagerie de l'application."
+    },
+    {
+     "k": "h2",
+     "t": "Nous contacter"
+    },
+    {
+     "k": "p",
+     "t": "Écrivez au compte « Support Imova » depuis la messagerie, ou consultez la page Contact."
+    }
+   ]
+  },
+  {
+   "id": "faq",
+   "n": 11,
+   "file": "faq.html",
+   "title": "Questions fréquentes",
+   "short": "Les réponses aux questions les plus posées.",
+   "icon": "info",
+   "group": "aide",
+   "meta": [],
+   "blocks": [
+    {
+     "k": "p",
+     "t": "Vous ne trouvez pas votre réponse ? Écrivez au support depuis la messagerie."
+    },
+    {
+     "k": "h2",
+     "t": "Comment créer un compte ?"
+    },
+    {
+     "k": "p",
+     "t": "L'inscription se fait en quelques étapes : choisissez un compte Particulier ou Agence, renseignez vos informations personnelles (qui restent privées), puis créez votre accès. Il faut avoir au moins 18 ans."
+    },
+    {
+     "k": "h2",
+     "t": "Imova est-il gratuit ?"
+    },
+    {
+     "k": "p",
+     "t": "Consulter les annonces, publier et discuter avec les autres utilisateurs est gratuit. Deux services sont payants et optionnels : le badge de vérification et le boost (promotion d'une annonce ou d'un profil)."
+    },
+    {
+     "k": "h2",
+     "t": "Comment publier une annonce ?"
+    },
+    {
+     "k": "p",
+     "t": "Appuyez sur « Publier » dans la barre du bas. Ajoutez un titre, une description, jusqu'à 14 photos et une vidéo, vérifiez l'aperçu, puis publiez. Vous pouvez la modifier ou la supprimer à tout moment."
+    },
+    {
+     "k": "h2",
+     "t": "Comment contacter un annonceur ?"
+    },
+    {
+     "k": "p",
+     "t": "Sur une annonce, appuyez sur « Discuter ». La conversation s'ouvre avec les informations de l'annonce. Vous pouvez envoyer du texte, des messages vocaux, des photos et des documents."
+    },
+    {
+     "k": "h2",
+     "t": "Quand un bien est vendu ou loué, que faire ?"
+    },
+    {
+     "k": "p",
+     "t": "Dans le menu « ⋮ » de l'annonce, choisissez « Marquer comme vendu, loué ou acquis ». Vous pouvez garder l'annonce visible avec un badge ou la retirer des listes. Vous pouvez retirer cette mention à tout moment."
+    },
+    {
+     "k": "h2",
+     "t": "Qu'est-ce que le badge de vérification ?"
+    },
+    {
+     "k": "p",
+     "t": "C'est une icône bleue affichée à côté du nom d'un compte dont l'identité (ou l'existence, pour une agence) a été vérifiée par l'équipe d'Imova. Il est accordé pour une durée choisie (un mois, trois mois ou un an) et peut être renouvelé."
+    },
+    {
+     "k": "h2",
+     "t": "Qu'est-ce qu'un boost ?"
+    },
+    {
+     "k": "p",
+     "t": "Un boost est une promotion payante : votre annonce ou votre profil est montré à plus de personnes, au public que vous choisissez (sexe, âge, centres d'intérêt), pendant la durée que vous choisissez. Il s'arrête tout seul à la fin. Le paiement est validé par l'équipe d'Imova."
+    },
+    {
+     "k": "h2",
+     "t": "Comment signaler une annonce ou un profil ?"
+    },
+    {
+     "k": "p",
+     "t": "Dans le menu « ⋮ » de l'annonce ou du profil, appuyez sur « Signaler », choisissez un motif et envoyez. L'équipe examine chaque signalement."
+    },
+    {
+     "k": "h2",
+     "t": "Comment bloquer quelqu'un ?"
+    },
+    {
+     "k": "p",
+     "t": "Sur son profil, menu « ⋮ » puis « Bloquer ». Vous ne vous voyez plus mutuellement sur Imova. Vous pouvez débloquer depuis la page « Confidentialité »."
+    },
+    {
+     "k": "h2",
+     "t": "Puis-je utiliser Imova sans connexion Internet ?"
+    },
+    {
+     "k": "p",
+     "t": "Oui, en partie : les annonces, profils et conversations déjà consultés restent accessibles, et vos messages écrits hors ligne partent au retour de la connexion. Publier, se connecter ou s'inscrire nécessite Internet."
+    },
+    {
+     "k": "h2",
+     "t": "J'ai oublié mon mot de passe."
+    },
+    {
+     "k": "p",
+     "t": "Sur la page de connexion, appuyez sur « Mot de passe oublié » et suivez les instructions."
+    },
+    {
+     "k": "h2",
+     "t": "Mon compte est restreint ou suspendu. Pourquoi ?"
+    },
+    {
+     "k": "p",
+     "t": "Imova peut restreindre ou suspendre un compte qui ne respecte pas ses politiques. Vous êtes prévenu avec le motif et une page d'examen suit la procédure. Vous pouvez contester une décision en écrivant au support."
+    },
+    {
+     "k": "h2",
+     "t": "Comment supprimer mon compte ?"
+    },
+    {
+     "k": "p",
+     "t": "Menu, « Confidentialité », puis « Supprimer mon compte ». Le détail est expliqué dans la page « Suppression du compte et des données »."
+    },
+    {
+     "k": "h2",
+     "t": "Comment éviter les arnaques ?"
+    },
+    {
+     "k": "p",
+     "t": "Ne payez jamais avant d'avoir visité le bien et vérifié les documents. Méfiez-vous des prix trop bas et des demandes urgentes. Lisez nos conseils dans la page « Avertissement sur les transactions »."
+    },
+    {
+     "k": "h2",
+     "t": "Comment publier un article dans le magazine ?"
+    },
+    {
+     "k": "p",
+     "t": "Les comptes agence peuvent rédiger des articles depuis la page « Magazine » (bouton « Rédiger un article »). Les articles peuvent être enregistrés en brouillon puis publiés."
+    }
+   ]
+  },
+  {
+   "id": "contact",
+   "n": 12,
+   "file": "contact.html",
+   "title": "Contact et assistance",
+   "short": "Comment joindre l'équipe d'Imova.",
+   "icon": "message",
+   "group": "aide",
+   "meta": [],
+   "blocks": [
+    {
+     "k": "p",
+     "t": "L'équipe d'Imova vous répond directement dans l'application."
+    },
+    {
+     "k": "h2",
+     "t": "Le support Imova"
+    },
+    {
+     "k": "p",
+     "t": "Ouvrez la messagerie et écrivez au compte « Support Imova » : le bouton ci-dessous ouvre la conversation. Précisez votre demande et, si possible, le lien de l'annonce ou du profil concerné."
+    },
+    {
+     "k": "h2",
+     "t": "Signaler un problème"
+    },
+    {
+     "k": "li",
+     "t": "une annonce ou un profil suspect : menu « ⋮ » puis « Signaler » ;"
+    },
+    {
+     "k": "li",
+     "t": "une arnaque : consultez d'abord l'avertissement sur les transactions, puis signalez ;"
+    },
+    {
+     "k": "li",
+     "t": "une décision de modération : écrivez au support en précisant votre compte."
+    },
+    {
+     "k": "h2",
+     "t": "Avant de nous écrire"
+    },
+    {
+     "k": "p",
+     "t": "La page « Questions fréquentes » répond à la plupart des demandes : badge, boost, annonces vendues, hors ligne, suppression du compte…"
+    }
+   ]
   }
  ]
 };

@@ -12,6 +12,8 @@ import { sanitizeRich, openRichEditor } from './richtext.js';
 import { openModal, openSheet } from './modal.js';
 import { openQrCard } from './qr-card.js';
 import { cropImage } from './cropper.js';
+import { articlesOf, loadMagazineSettings } from './articles.js';
+import { articleCard } from './article-card.js';
 import { ready as visReady, isStaffViewer, isBlockedEither } from './visibility.js';
 import { isHiddenAccount } from './account-status.js';
 import { openViewer, optimized } from './viewer.js';
@@ -189,6 +191,7 @@ function renderTop() {
     <div class="ptabs" role="tablist">
       <button role="tab" data-tab="posts" aria-selected="${state.tab === 'posts'}">Publication</button>
       <button role="tab" data-tab="info" aria-selected="${state.tab === 'info'}">Information</button>
+      ${u.type === 'agence' ? `<button role="tab" data-tab="articles" aria-selected="${state.tab === 'articles'}">Articles</button>` : ''}
     </div>`;
   hydrateIcons(document.getElementById('top'));
 }
@@ -285,7 +288,22 @@ function renderInfo() {
 
 function renderTabContent() {
   if (state.tab === 'info') renderInfo();
+  else if (state.tab === 'articles') renderArticles();
   else renderPosts();
+}
+
+// Articles du magazine publiés par cette agence
+async function renderArticles() {
+  const box = document.getElementById('tabContent');
+  box.innerHTML = '<div class="skeleton"><div class="sk sk-line"></div><div class="sk sk-img"></div></div>';
+  try {
+    const [list, set] = await Promise.all([articlesOf(state.id, { onlyPublished: true }), loadMagazineSettings()]);
+    if (state.tab !== 'articles') return;
+    box.innerHTML = list.length
+      ? `<div class="mg-list" style="padding:0 2px 24px">${list.map((a) => articleCard(a, { name: state.u.name }, set.categories)).join('')}</div>`
+      : emptyState({ iconName: 'newspaper', title: "Aucun article", text: state.own ? "Rédigez un article pour le magazine." : "Cette agence n'a pas encore publié d'article.", actionLabel: state.own ? 'Rédiger un article' : '', actionHref: state.own ? 'article-edit.html' : '' });
+    hydrateIcons(box);
+  } catch (e) { box.innerHTML = emptyState({ iconName: 'newspaper', title: 'Chargement impossible' }); hydrateIcons(box); }
 }
 
 // ── Actions

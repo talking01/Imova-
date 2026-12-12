@@ -17,6 +17,7 @@ const TYPES = { particulier: 'Particulier', agence: 'Agence' };
 
 const LINKS_AFTER_MODE = [
   { icon: 'heart', label: 'Mes favoris', href: 'favorites.html' },
+  { icon: 'newspaper', label: 'Magazine', href: 'articles.html' },
   { icon: 'chart', label: 'Tableau de bord', href: 'dashboard.html' },
   { icon: 'trending', label: 'Booster / Mes boosts', href: 'boosts.html' },
   { icon: 'badge', label: 'Vérification', href: 'badge.html' },

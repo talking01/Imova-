@@ -8,7 +8,7 @@ import { esc } from './utils.js';
 const main = document.getElementById('main');
 const which = document.body.dataset.doc;
 const byId = Object.fromEntries(LEGAL.docs.map((d) => [d.id, d]));
-const GROUPS = [['essentiel', 'Les essentiels'], ['fonctionnalites', 'Les fonctionnalités'], ['confiance', 'Sécurité et confiance']];
+const GROUPS = [['essentiel', 'Les essentiels'], ['fonctionnalites', 'Les fonctionnalités'], ['confiance', 'Sécurité et confiance'], ['aide', 'Aide et informations']];
 const card = (d) => `<a class="card lg-card" href="${d.file}"><span class="ic">${icon(d.icon, 22)}</span><span><b>${esc(d.title)}</b><small>${esc(d.short)}</small></span><span class="go">${icon('chevronRight', 18)}</span></a>`;
 
 function support() {

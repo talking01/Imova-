@@ -1,5 +1,7 @@
 // Imova — feed.js : le fil d'annonces de index.html (défilement continu)
 // Un seul fil : les annonces de tous les utilisateurs, classées selon vos centres d'intérêt (et par fraîcheur au début).
+import { fetchArticles, loadMagazineSettings } from './articles.js';
+import { articleCard } from './article-card.js';
 import { eligibleBoosts, trackBoost } from './boosts.js';
 import { fetchProperties, loadAuthors, fetchByIds, getProperty } from './properties.js';
 import { buildForYou, suggestProfiles, ensureRecommendations } from './recommend.js';
@@ -124,7 +126,7 @@ async function loadMore() {
     if (first && batch.length === 0) {
       feed.innerHTML = emptyState({ iconName: 'building', title: 'Aucune annonce pour le moment', text: 'Les nouvelles annonces apparaîtront ici.' });
     }
-    if (first && batch.length) insertSuggestions(my);
+    if (first && batch.length) { insertSuggestions(my); insertMagazine(my); }
     first = false;
   } catch (e) {
     console.error(e);
@@ -138,6 +140,25 @@ async function loadMore() {
 }
 
 // « Profils à suivre » : une rangée glissée après la 4e annonce
+// Section « Derniers articles » du magazine (sous les annonces)
+async function insertMagazine(my) {
+  try {
+    const [{ items }, set] = await Promise.all([fetchArticles({ size: 5 }), loadMagazineSettings()]);
+    if (my !== run || !items.length) return;
+    const authors = await loadAuthors([...new Set(items.map((a) => a.authorId))]);
+    const list = items.filter((a) => !(authors.get(a.authorId) || {}).hidden);
+    if (!list.length) return;
+    const cards = feed.querySelectorAll(':scope > article.post');
+    const anchor = cards[Math.min(6, cards.length - 1)];
+    if (!anchor) return;
+    const sec = document.createElement('section');
+    sec.className = 'mg-home';
+    sec.innerHTML = `<h3 class="sec">Magazine immobilier <a href="articles.html">Tout voir</a></h3><div class="row">${list.map((a) => articleCard(a, authors.get(a.authorId), set.categories)).join('')}</div>`;
+    anchor.after(sec);
+    hydrateIcons(sec);
+  } catch (e) { /* le magazine est facultatif */ }
+}
+
 async function insertSuggestions(my) {
   try {
     const list = await suggestProfiles({ me, limit: 8 });

@@ -20,6 +20,7 @@ const NAV = [
   ['admin-boosts.html', 'Boosts', 'trending', 2],
   ['admin-moderation.html', 'Modération', 'eyeOff', 1],
   ['admin-properties.html', 'Annonces', 'building', 1],
+  ['admin-articles.html', 'Magazine', 'newspaper', 1],
   ['admin-users.html', 'Utilisateurs', 'users', 2],
   ['admin-agencies.html', 'Agences', 'home', 2],
   ['admin-notifications.html', 'Notifications', 'bell', 2],

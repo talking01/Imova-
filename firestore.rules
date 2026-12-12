@@ -1,5 +1,5 @@
 rules_version = '2';
-// RÈGLES — Phase 3, étape 12 (boosts : promotion payante des annonces et des profils ; étape 11 : annonces vendues, louées ou acquises ; étape 10 : restrictions, suspensions et suppressions de comptes avec examen, notifications personnalisées, blocage réciproque ; étape 9 : badge payant à durée, dossier de vérification avec documents ; étape 8 : annonces, J'aime, favoris, profils, abonnements, avis, messagerie, badge de vérification,
+// RÈGLES — Phase 3, étape 14 (magazine : articles et commentaires ; étape 12 : boosts : promotion payante des annonces et des profils ; étape 11 : annonces vendues, louées ou acquises ; étape 10 : restrictions, suspensions et suppressions de comptes avec examen, notifications personnalisées, blocage réciproque ; étape 9 : badge payant à durée, dossier de vérification avec documents ; étape 8 : annonces, J'aime, favoris, profils, abonnements, avis, messagerie, badge de vérification,
 // statistiques, administration avec rôles, notifications, confidentialité, INFORMATIONS PERSONNELLES privées,
 // INTÉRÊTS et RECOMMANDATIONS de chaque compte).
 service cloud.firestore {
@@ -116,6 +116,9 @@ service cloud.firestore {
     function boostPath(bid) { return /databases/$(database)/documents/boosts/$(bid); }
     function boostPayPath(bid) { return /databases/$(database)/documents/boostPayments/$(bid); }
     function boostEventPath(eid) { return /databases/$(database)/documents/boostEvents/$(eid); }
+    function articlePath(s) { return /databases/$(database)/documents/articles/$(s); }
+    function magazineOpen() { return !exists(/databases/$(database)/documents/platformSettings/magazine) || get(/databases/$(database)/documents/platformSettings/magazine).data.get('agenciesCanPublish', true); }
+    function canWriteArticles() { return isAdmin() || (get(userPath(request.auth.uid)).data.type == 'agence' && magazineOpen()); }
     function dayString(t) { return string(t.year()) + pad2(t.month()) + pad2(t.day()); }
     function eventPath(eid) { return /databases/$(database)/documents/events/$(eid); }
     function cloudUrl(u) { return u is string && u.size() <= 400 && u.matches('https://res\\.cloudinary\\.com/.*'); }
@@ -997,6 +1000,72 @@ service cloud.firestore {
         && request.resource.data.paymentIntro is string && request.resource.data.paymentIntro.size() <= 600
         && request.resource.data.updatedAt == request.time
         && request.resource.data.updatedBy == request.auth.uid;
+    }
+
+    // ───────── Magazine : articles (publiés par les agences et les administrateurs) et commentaires
+    // Lecture publique des articles publiés (sans compte). L'identifiant d'un article est son slug unique.
+    match /articles/{slug} {
+      allow get: if resource.data.published == true || (signedIn() && (resource.data.authorId == request.auth.uid || isStaff()));
+      allow list: if resource.data.published == true || resource.data.pubRank < 0 || (signedIn() && (resource.data.authorId == request.auth.uid || isStaff()));
+
+      allow create: if signedIn() && notSuspended() && canWriteArticles()
+        && slug.matches('[a-z0-9][a-z0-9-]{0,70}')
+        && request.resource.data.keys().hasOnly(['authorId', 'title', 'summary', 'content', 'category', 'tags', 'coverUrl', 'published', 'status', 'pubRank', 'readMin', 'createdAt', 'updatedAt'])
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.title is string && request.resource.data.title.size() >= 3 && request.resource.data.title.size() <= 120
+        && request.resource.data.summary is string && request.resource.data.summary.size() <= 240
+        && request.resource.data.content is string && request.resource.data.content.size() <= 60000
+        && request.resource.data.category is string && request.resource.data.category.size() <= 40
+        && request.resource.data.tags is list && request.resource.data.tags.size() <= 6
+        && request.resource.data.coverUrl is string && request.resource.data.coverUrl.size() <= 400
+        && request.resource.data.status in ['published', 'draft']
+        && request.resource.data.published == (request.resource.data.status == 'published')
+        && ((request.resource.data.published && request.resource.data.pubRank is number && request.resource.data.pubRank < 0) || (!request.resource.data.published && !('pubRank' in request.resource.data)))
+        && request.resource.data.readMin is int
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+
+      // l'auteur modifie son article (pas un article masqué par la modération)
+      allow update: if signedIn() && notSuspended() && canWriteArticles()
+        && resource.data.authorId == request.auth.uid && resource.data.status != 'hidden'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'summary', 'content', 'category', 'tags', 'coverUrl', 'published', 'status', 'pubRank', 'readMin', 'updatedAt'])
+        && request.resource.data.title is string && request.resource.data.title.size() >= 3 && request.resource.data.title.size() <= 120
+        && request.resource.data.summary is string && request.resource.data.summary.size() <= 240
+        && request.resource.data.content is string && request.resource.data.content.size() <= 60000
+        && request.resource.data.tags is list && request.resource.data.tags.size() <= 6
+        && request.resource.data.status in ['published', 'draft']
+        && request.resource.data.published == (request.resource.data.status == 'published')
+        && ((request.resource.data.published && request.resource.data.pubRank is number && request.resource.data.pubRank < 0) || (!request.resource.data.published && !('pubRank' in request.resource.data)))
+        && request.resource.data.updatedAt == request.time;
+      // l'équipe masque ou réaffiche
+      allow update: if isStaff()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['published', 'status', 'pubRank', 'moderationNote', 'updatedAt'])
+        && request.resource.data.status in ['published', 'hidden']
+        && request.resource.data.published == (request.resource.data.status == 'published')
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if signedIn() && (resource.data.authorId == request.auth.uid || isStaff());
+    }
+
+    match /articleComments/{id} {
+      allow read: if resource.data.status == 'visible' || isStaff() || (signedIn() && resource.data.authorId == request.auth.uid);
+      allow create: if signedIn() && notSuspended()
+        && request.resource.data.keys().hasOnly(['articleId', 'authorId', 'text', 'status', 'createdAt'])
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.status == 'visible'
+        && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 500
+        && request.resource.data.createdAt == request.time
+        && exists(articlePath(request.resource.data.articleId));
+      allow update: if isStaff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status in ['visible', 'hidden'];
+      allow delete: if signedIn() && (resource.data.authorId == request.auth.uid || isStaff());
+    }
+
+    // Réglages du magazine (catégories, agences autorisées à publier) : réglables par les administrateurs
+    match /platformSettings/magazine {
+      allow read: if true;
+      allow write: if isAdmin()
+        && request.resource.data.keys().hasOnly(['agenciesCanPublish', 'categories', 'updatedAt', 'updatedBy'])
+        && request.resource.data.agenciesCanPublish is bool
+        && request.resource.data.categories is list && request.resource.data.categories.size() >= 1 && request.resource.data.categories.size() <= 20
+        && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
     }
 
     match /{document=**} {
